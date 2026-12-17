@@ -30,7 +30,7 @@ SvelteKit + SQLite（`bun:sqlite`）+ [Blades の Pico](https://blades.dev/css/p
 
 ## 自分で動かす
 
-イメージは `ghcr.io/5ym/worklog` に置いてある（main の最新は `latest`、リリースは `v*` のタグ。linux/amd64 と linux/arm64）。
+イメージは `ghcr.io/5ym/worklog` に置いてある（main の最新は `latest` とコミットの sha。`v1.2.3` を打つと `1.2.3` と `1.2`。linux/amd64 と linux/arm64）。
 
 ```sh
 docker run -d --name worklog -p 3000:3000 \

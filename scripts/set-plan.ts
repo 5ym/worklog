@@ -2,12 +2,12 @@
  * ユーザーのプランを直接書き換える運用スクリプト。
  *
  * 用途:
- *   - ローカルで Pro の画面を確認したいとき（paywall は他のユーザーに対して効いたまま）
+ *   - ENFORCE_PLAN_LIMITS=true で Pro の画面を確認したいとき
  *   - ENFORCE_PLAN_LIMITS=true で運用していて、特定の人に全期間・連携無制限を開けたいとき
  *
  * HTTP のエンドポイントにしていないのは、本番に開く口を作らないため。
  * 本番で使う場合はコンテナの中で実行する:
- *   docker compose exec worklog bun scripts/set-plan.ts me@example.com pro
+ *   docker exec worklog bun scripts/set-plan.ts me@example.com pro
  *
  * 使い方:
  *   bun scripts/set-plan.ts                      一覧

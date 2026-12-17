@@ -27,7 +27,7 @@
 	{#if missing.length}
 		<div class="note warn">
 			<span>
-				事業者情報が未記入です（{missing.join('・')}）。<code>src/lib/legal.ts</code> を編集してください。
+				運営者の情報が未記入です（{missing.join('・')}）。<code>src/lib/legal.ts</code> を編集してください。
 			</span>
 		</div>
 	{/if}
