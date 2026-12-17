@@ -16,7 +16,6 @@
 | Jira OAuth | 稼働ソース用（下記）。未設定でも API トークン方式は使える |
 | Slack OAuth | 稼働ソース用（下記）。未設定でも手動トークン方式は使える |
 | Google OAuth | 稼働ソース用（ドライブ連携。下記） |
-| Stripe | 課金するときだけ。Price を `STRIPE_PRICE_ID` へ。webhook は `<公開URL>/billing/webhook` に `checkout.session.completed` と `customer.subscription.created` / `updated` / `deleted`。`automatic_tax` と Customer Portal を使っているので両方を有効にする |
 
 Backlog・Redmine・OpenProject・Plane は利用者が画面で API キーを入れる方式で、運営側の登録は要らない。
 
@@ -99,15 +98,15 @@ token rotation は **Opt In しない**（トークンが短時間で失効し�
 
 ## プラン制限と管理
 
-運営していたころの Free / Pro（[`src/lib/pricing.ts`](../src/lib/pricing.ts)）がコードに残っている。
-**`ENFORCE_PLAN_LIMITS` は未設定だと制限が効く。** 課金せずに使うなら `ENFORCE_PLAN_LIMITS=false` にする。
-全員の制限が外れる（画面には運営時の「早期利用期間・全機能開放中」の案内が出る）。
+**既定は制限なし**で、全員が全期間・全ソースを使える。画面にプランの表示も出ない。
 
-個別に Pro にするなら運用スクリプトで DB を書き換える（Stripe とは同期しない）。
+人数の多いところで使い方を絞りたいときは `ENFORCE_PLAN_LIMITS=true` にする。Free は「今月と先月・連携1つまで」になり
+（[`src/lib/worklog/entitlement.ts`](../src/lib/worklog/entitlement.ts)）、画面には「管理者に Pro を付けてもらう」と出る。
+課金の仕組みは無いので、Pro は運用スクリプトで DB を書き換えて付ける。
 
 ```sh
-docker compose exec worklog bun scripts/set-plan.ts                    # 一覧
-docker compose exec worklog bun scripts/set-plan.ts me@example.com pro  # 変更
+docker exec worklog bun scripts/set-plan.ts                    # 一覧
+docker exec worklog bun scripts/set-plan.ts me@example.com pro  # 変更
 ```
 
 `ADMIN_GITHUB_LOGINS`（GitHub の login かメールアドレスをカンマ区切り）に入れた人は `/admin` を開ける。

@@ -179,9 +179,9 @@ it('プラン制限の状態が管理画面に出る（切り替えはできな�
 	const html = (await admin.get('/admin')).html;
 	const body = text(html);
 
-	// このアプリは ENFORCE_PLAN_LIMITS を指定していない＝既定で適用される
-	expect(body).toContain('適用中');
-	expect(body).not.toContain('早期利用期間（未適用）');
+	// このアプリは ENFORCE_PLAN_LIMITS を指定していない＝既定で適用しない
+	expect(body).toContain('未適用');
+	expect(body).not.toContain('適用中');
 	expect(body).toContain('ENFORCE_PLAN_LIMITS');
 
 	// 課金の可否を決めるスイッチを web から触れるようにはしない

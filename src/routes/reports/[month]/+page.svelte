@@ -4,7 +4,6 @@
 	import { formatNippou } from '#lib/worklog/nippou.js';
 	import type { DaySummary } from '#lib/worklog/summarize.js';
 	import type { Report } from '#lib/server/report.js';
-	import { PRO_PRICE_JPY_INCL_TAX } from '#lib/pricing.js';
 	import '@sveti/blades/content/table';
 	import '@sveti/blades/forms/input-datetime';
 	import '@sveti/blades/components/modal';
@@ -88,41 +87,17 @@
 </svelte:head>
 
 {#if data.locked}
-	<!-- ========== paywall ========== -->
+	<!-- ========== プラン制限（ENFORCE_PLAN_LIMITS=true のときだけ） ========== -->
 	<div class="stack narrow">
 		<div>
 			<h1>{data.month} は Pro の対象です</h1>
 			<p class="small muted">
-				無料プランで作れるのは <strong>{data.freeFloor} 以降</strong>（今月と先月）です。
-				それより前の月にさかのぼるには Pro が必要です。
+				Free で作れるのは <strong>{data.freeFloor} 以降</strong>（今月と先月）です。
+				それより前の月にさかのぼるには、管理者に Pro を付けてもらってください。
 			</p>
 		</div>
 
-		<div class="panel body pro">
-			<div class="cluster">
-				<h2>Pro</h2>
-				<span class="price">
-					¥{PRO_PRICE_JPY_INCL_TAX.toLocaleString('ja-JP')}<span class="per">/月</span>
-				</span>
-				<span class="tiny muted">税込・いつでも解約できます</span>
-			</div>
-			<ul class="small">
-				<li><strong>全期間の遡及</strong> — 溜まっている月をまとめて片付けられます</li>
-				<li>
-					<strong>連携を無制限に追加</strong> — ソースを足すほど活動の空白が埋まり、休憩の誤判定が減ります
-				</li>
-			</ul>
-
-			<div class="cluster">
-				<form method="POST" action="/billing/checkout">
-					<input type="hidden" name="next" value={`/reports/${data.month}`} />
-					<button type="submit">Pro にアップグレード</button>
-				</form>
-				<a href="/pricing" class="tiny">料金の詳細</a>
-			</div>
-		</div>
-
-		<p class="small"><a href="/">先月の稼働表をつくる（無料）</a></p>
+		<p class="small"><a href="/">先月の稼働表をつくる</a></p>
 	</div>
 {:else}
 	<div class="stack">
@@ -730,21 +705,6 @@
 }
 .pro {
 	border-color: var(--pico-primary);
-}
-.price {
-	font-size: 1.5rem;
-	font-weight: 700;
-}
-.price .per {
-	font-size: 0.9rem;
-	font-weight: 400;
-}
-.pro ul {
-	margin: 0;
-	padding-left: 1.2rem;
-}
-.pro li + li {
-	margin-top: 0.3rem;
 }
 
 /* 出力の並び。ここがこの画面の目的なので、箱に入れて表より前に置く */

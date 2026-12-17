@@ -2,7 +2,6 @@
 	import type { PageProps } from './$types';
 	import { fmtHM } from '#lib/worklog/dates.js';
 	import { SOURCES, SOURCE_LABELS } from '#lib/sources.js';
-	import { FREE_CONNECTION_LIMIT } from '#lib/pricing.js';
 	import Start from '#lib/components/Start.svelte';
 	import '@sveti/blades/content/table';
 	import '@sveti/blades/content/figure';
@@ -39,16 +38,6 @@
 			{SOURCE_LABELS.join('・')} の API ログを横断して、日別の稼働開始・終了・休憩・実働を推定します。
 			常駐エージェントのインストールは不要で、<strong>過去の月にも遡って生成できます</strong>。
 		</p>
-		{#if data.earlyAccess}
-			<p class="free">
-				<strong>早期利用期間中で、全機能を無料で開放しています。</strong>過去の月もすべて生成できます。
-			</p>
-		{:else}
-			<p class="free">
-				<strong>今月と先月は無料です。</strong>連携は{FREE_CONNECTION_LIMIT}つまでで、Excel / CSV / TSV
-				の出力まで無料プランに含まれます。
-			</p>
-		{/if}
 		<Start github={data.config.github} google={data.googleLoginReady} />
 	</section>
 

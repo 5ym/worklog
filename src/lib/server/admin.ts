@@ -63,10 +63,9 @@ const all = <T>(sql: string, ...params: unknown[]): T[] =>
 export interface AdminOverview {
 	users: number;
 	pro: number;
-	withStripe: number;
 	connections: { kind: string; n: number }[];
 	settingsSaved: number;
-	/** 到達率。ここが早期利用期間の終了判断（0006）の材料になる。 */
+	/** 到達率。 */
 	funnel: AdminFunnel;
 }
 
@@ -86,7 +85,6 @@ export interface AdminUserRow {
 	/** ログイン手段（カンマ区切り）。github,google のように入る。 */
 	providers: string | null;
 	plan: string;
-	subscriptionStatus: string | null;
 	kinds: string | null;
 	isAdmin: number;
 	createdAt: number;
@@ -104,9 +102,6 @@ export function overview(): AdminOverview {
 	return {
 		users: one<{ n: number }>('SELECT COUNT(*) AS n FROM users').n,
 		pro: one<{ n: number }>("SELECT COUNT(*) AS n FROM users WHERE plan = 'pro'").n,
-		withStripe: one<{ n: number }>(
-			'SELECT COUNT(*) AS n FROM users WHERE stripe_customer_id IS NOT NULL'
-		).n,
 		connections: all<{ kind: string; n: number }>(
 			'SELECT kind, COUNT(*) AS n FROM source_credentials GROUP BY kind ORDER BY n DESC'
 		),
@@ -140,7 +135,7 @@ export function sourceRequests(limit = 100): SourceRequestRow[] {
 	);
 }
 
-/** 「壁を立てていたら何人が当たったか」。正式リリース時の境界を決めるためのデータ。 */
+/** 「壁を立てていたら何人が当たったか」。Free の境界を決めるためのデータ。 */
 export function paywallByMonth(): { month: string; n: number; enforced: number }[] {
 	return all(
 		`SELECT requested_month AS month, COUNT(*) AS n, MAX(enforced) AS enforced
@@ -172,7 +167,7 @@ export function recentUsers(limit = 50): AdminUserRow[] {
 		        (SELECT login FROM identities WHERE user_id = u.id AND login IS NOT NULL
 		           ORDER BY created_at LIMIT 1) AS login,
 		        (SELECT GROUP_CONCAT(provider) FROM identities WHERE user_id = u.id) AS providers,
-		        u.plan, u.subscription_status AS subscriptionStatus,
+		        u.plan,
 		        (SELECT GROUP_CONCAT(kind) FROM source_credentials c WHERE c.user_id = u.id) AS kinds,
 		        u.is_admin AS isAdmin, u.created_at AS createdAt
 		 FROM users u

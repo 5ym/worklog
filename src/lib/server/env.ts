@@ -9,11 +9,10 @@ import { dev } from '$app/env';
 export const DATABASE_PATH = env.DATABASE_PATH || './data/worklog.db';
 
 /**
- * プラン制限を実際に適用するか。
- * フェーズ1の検証中(精度チューニングのデータを集めたい期間)は false にして
- * 全員に全期間を開けておける。既定は有効。
+ * プラン制限 (Free / Pro) を適用するか。**既定は適用しない**（自分で動かすなら全員に全期間・全ソースを開ける）。
+ * 'true' のときだけ Free の制限が効き、Pro は scripts/set-plan.ts で付ける。
  */
-export const ENFORCE_PLAN_LIMITS = env.ENFORCE_PLAN_LIMITS !== 'false';
+export const ENFORCE_PLAN_LIMITS = env.ENFORCE_PLAN_LIMITS === 'true';
 
 /**
  * 到達率のダイジェストを送る時刻（0-23）とタイムゾーン。
@@ -45,22 +44,10 @@ export function githubOAuthConfig(): { clientId: string; clientSecret: string } 
 	const clientSecret = env.GITHUB_CLIENT_SECRET?.trim();
 	if (!clientId || !clientSecret) {
 		throw new Error(
-			'GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET が未設定です。.env.example を参照して .env を作成してください。'
+			'GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET が未設定です。compose.override.yml.example を参照してください。'
 		);
 	}
 	return { clientId, clientSecret };
-}
-
-export function stripeConfig(): { secretKey: string; priceId: string; webhookSecret: string } {
-	const secretKey = env.STRIPE_SECRET_KEY?.trim();
-	const priceId = env.STRIPE_PRICE_ID?.trim();
-	const webhookSecret = env.STRIPE_WEBHOOK_SECRET?.trim();
-	if (!secretKey || !priceId || !webhookSecret) {
-		throw new Error(
-			'STRIPE_SECRET_KEY / STRIPE_PRICE_ID / STRIPE_WEBHOOK_SECRET が未設定です。.env.example を参照してください。'
-		);
-	}
-	return { secretKey, priceId, webhookSecret };
 }
 
 /** Slack トークン暗号化キー(32バイト)。dev では未設定時に固定キーへフォールバックする。 */
@@ -86,7 +73,6 @@ export function encryptionKey(): Buffer {
 export function configStatus() {
 	return {
 		github: Boolean(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET),
-		stripe: Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_PRICE_ID && env.STRIPE_WEBHOOK_SECRET),
 		githubApp: Boolean(env.GITHUB_APP_ID && env.GITHUB_APP_SLUG && env.GITHUB_APP_PRIVATE_KEY),
 		encryptionKey: Boolean(env.ENCRYPTION_KEY) || dev,
 		enforcePlanLimits: ENFORCE_PLAN_LIMITS

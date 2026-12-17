@@ -1,10 +1,9 @@
 <script lang="ts">
 	import type { PageProps } from './$types';
-	import { PRO_PRICE_JPY_INCL_TAX } from '#lib/pricing.js';
 
 	let { data, form }: PageProps = $props();
 
-	const isPro = $derived(data.billing.plan === 'pro');
+	const isPro = $derived(data.plan === 'pro');
 	/** 発行直後だけ入る平文のキー。リロードすると消える（保存していないので二度と出せない） */
 	const issuedKey = $derived(form && 'apiKey' in form ? form.apiKey : null);
 	const apiUrl = $derived(`${data.apiOrigin}/api/reports/YYYY-MM.csv`);
@@ -13,15 +12,6 @@
 			.filter(([, list]) => list.length > 0)
 			.map(([k]) => k)
 	);
-
-	const statusLabel: Record<string, string> = {
-		active: '有効',
-		trialing: 'トライアル中',
-		past_due: '支払い遅延（猶予中）',
-		canceled: '解約済み',
-		unpaid: '未払い',
-		incomplete: '手続き未完了'
-	};
 
 	const fmtDate = (sec: number) => new Date(sec * 1000).toLocaleDateString('ja-JP');
 	const fmtDateTime = (sec: number) => new Date(sec * 1000).toLocaleString('ja-JP');
@@ -33,10 +23,6 @@
 
 <div class="stack">
 	<h1>アカウント</h1>
-
-	{#if data.upgraded}
-		<div class="note ok"><span>Pro になりました。全期間の稼働表が作れます。</span></div>
-	{/if}
 
 	<section class="panel body">
 		<h2>ログイン情報</h2>
@@ -59,71 +45,21 @@
 		</form>
 	</section>
 
-	<section class="panel body">
-		<div class="cluster">
-			<h2>プラン</h2>
-			<span class="tag {isPro ? 'ok' : ''}">{isPro ? 'Pro' : 'Free'}</span>
-		</div>
-
-		{#if isPro}
-			<dl>
-				<dt>状態</dt>
-				<dd>
-					{data.billing.status ? (statusLabel[data.billing.status] ?? data.billing.status) : '—'}
-				</dd>
-				{#if data.billing.currentPeriodEnd}
-					<dt>{data.billing.cancelAtPeriodEnd ? '利用終了日' : '次回請求日'}</dt>
-					<dd>{fmtDate(data.billing.currentPeriodEnd)}</dd>
-				{/if}
-			</dl>
-
-			{#if data.billing.cancelAtPeriodEnd}
-				<div class="note info">
-					<span>解約手続き済みです。上記の日付まで Pro のまま使えます。</span>
-				</div>
-			{/if}
-
-			<!-- Stripe を経由せず付与された Pro（無償提供・テスト用）はポータルを開けないので出さない -->
-			{#if data.billing.hasCustomer}
-				<form method="POST" action="/billing/portal">
-					<button type="submit" class="outline">支払い・解約の管理</button>
-				</form>
-				<p class="tiny muted">
-					支払い方法の変更・解約・領収書の取得は Stripe の請求ポータルで行えます。
-				</p>
-			{:else}
-				<p class="tiny muted">
-					このアカウントは請求なしで Pro が有効になっています。支払い情報はありません。
-				</p>
-			{/if}
-		{:else}
-			{#if data.earlyAccess}
-				<p class="small muted">
-					<strong>早期利用期間中で、全機能を無料で開放しています。</strong>
-					正式リリース後は、無料プランで作れるのが今月と先月のみになり、それより前は
-					Pro（¥{PRO_PRICE_JPY_INCL_TAX.toLocaleString('ja-JP')}/月・税込）が必要になります。
-				</p>
-			{:else}
-				<p class="small muted">
-					無料プランで作れるのは <strong>{data.freeFloor} 以降</strong>（今月と先月）です。
-					それより前の月にさかのぼるには Pro（¥{PRO_PRICE_JPY_INCL_TAX.toLocaleString('ja-JP')}/月・税込）が必要です。
-				</p>
-			{/if}
+	<!-- プラン制限を適用している運用のときだけ出す。Pro は管理者が scripts/set-plan.ts で付ける -->
+	{#if data.limited}
+		<section class="panel body">
 			<div class="cluster">
-				{#if data.stripeReady}
-					<form method="POST" action="/billing/checkout">
-						<button type="submit">Pro にアップグレード</button>
-					</form>
-				{/if}
-				<a href="/pricing" class="tiny">料金の詳細</a>
+				<h2>プラン</h2>
+				<span class="tag {isPro ? 'ok' : ''}">{isPro ? 'Pro' : 'Free'}</span>
 			</div>
-			{#if data.billing.hasCustomer}
-				<form method="POST" action="/billing/portal">
-					<button type="submit" class="ghost mini">過去の請求を見る</button>
-				</form>
+			{#if !isPro}
+				<p class="small muted">
+					Free で作れるのは <strong>{data.freeFloor} 以降</strong>（今月と先月）で、連携は1つまでです。
+					それより前の月や複数の連携が要るときは、管理者に Pro を付けてもらってください。
+				</p>
 			{/if}
-		{/if}
-	</section>
+		</section>
+	{/if}
 
 	<section class="panel body">
 		<h2>連携</h2>
@@ -206,9 +142,6 @@
 		</p>
 		<p class="tiny muted">
 			Slack 側でアプリごと無効化したい場合は、削除後に Slack の設定から作成したアプリも削除してください。
-			{#if isPro}
-				Pro を利用中の場合は、先に請求ポータルで解約してください（削除しても課金は自動では止まりません）。
-			{/if}
 		</p>
 
 		{#if data.confirmError}

@@ -1,6 +1,5 @@
 <script lang="ts">
 	import type { PageProps } from './$types';
-	import { FREE_CONNECTION_LIMIT } from '#lib/pricing.js';
 	import { SOURCE_LABELS } from '#lib/sources.js';
 	import Start from '#lib/components/Start.svelte';
 	import '@sveti/blades/content/figure';
@@ -52,15 +51,6 @@
 					{SOURCE_LABELS.join('・')} の活動ログから、その日の開始・終了・実働と、やったことの箇条書きを日報の下書きにします。
 					常駐エージェントのインストールは不要で、<strong>書き忘れた日の日報も後から作れます</strong>。
 				</p>
-				{#if data.earlyAccess}
-					<p class="free">
-						<strong>早期利用期間中で、全機能を無料で開放しています。</strong>過去の月もすべて作れます。
-					</p>
-				{:else}
-					<p class="free">
-						<strong>今月と先月は無料です。</strong>連携は{FREE_CONNECTION_LIMIT}つまで無料プランに含まれます。
-					</p>
-				{/if}
 				<Start github={data.config.github} google={data.googleLoginReady} />
 			</div>
 
@@ -139,12 +129,11 @@
 	<div class="stack narrow">
 		<h1>{data.date} の日報</h1>
 		<div class="panel body">
-			<h2>この日は無料プランの対象外です</h2>
+			<h2>この日は Free の対象外です</h2>
 			<p class="small muted">
-				無料で作れるのは {data.freeFloor} 以降の月です。それより前の日報は Pro プランで作れます。
+				Free で作れるのは {data.freeFloor} 以降の月です。それより前の日報は、管理者に Pro を付けてもらうと作れます。
 			</p>
 			<div class="cluster">
-				<a href="/pricing" class="button">料金を見る</a>
 				<a href={dayHref(data.today)} class="button ghost">今日に戻る</a>
 			</div>
 		</div>

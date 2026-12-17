@@ -3,7 +3,6 @@
 	import type { PageProps } from './$types';
 	import { page } from '$app/state';
 	import type { SourceKind } from '#lib/worklog/entitlement.js';
-	import { PRO_PRICE_JPY_INCL_TAX } from '#lib/pricing.js';
 	import { submitting } from '#lib/submitting.js';
 
 	let { data, form }: PageProps = $props();
@@ -17,8 +16,8 @@
 	// GitHub App のインストールはフォーム送信ではなく往復リダイレクトなので、
 	// 結果はクエリで戻ってくる。form の結果とは別経路になる。
 	const GITHUB_ERRORS: Record<string, string> = {
-		pro: 'GitHub 連携は Pro プランの機能です。',
-		unconfigured: 'GitHub App がまだ設定されていません。運営にお問い合わせください。',
+		pro: 'Free で繋げる連携の数の上限に達しています。管理者に Pro を付けてもらってください。',
+		unconfigured: 'GitHub App がまだ設定されていません。管理者にお問い合わせください。',
 		state: 'インストールの照合に失敗しました。もう一度やり直してください。',
 		cancelled: 'インストールが完了しませんでした。'
 	};
@@ -29,8 +28,8 @@
 	const ghQueryOk = $derived(page.url.searchParams.get('github') === 'connected');
 
 	const JIRA_ERRORS: Record<string, string> = {
-		pro: '無料プランで繋げる連携は1つまでです。',
-		unconfigured: 'Jira の OAuth がまだ設定されていません。運営にお問い合わせください。',
+		pro: 'Free で繋げる連携は1つまでです。',
+		unconfigured: 'Jira の OAuth がまだ設定されていません。管理者にお問い合わせください。',
 		state: '認可の照合に失敗しました。もう一度やり直してください。',
 		cancelled: '認可が完了しませんでした。',
 		nosite: '認可されたサイトがありませんでした。サイトを選び直してください。'
@@ -42,7 +41,7 @@
 	const jiraQueryOk = $derived(page.url.searchParams.get('jira') === 'connected');
 
 	const SLACK_ERRORS: Record<string, string> = {
-		pro: '無料プランで繋げる数を超えています。',
+		pro: 'Free で繋げる数を超えています。',
 		unconfigured: 'Slack の OAuth がまだ設定されていません。下の手動の手順で接続できます。',
 		state: '認可の照合に失敗しました。もう一度やり直してください。',
 		cancelled: '認可が完了しませんでした。'
@@ -54,8 +53,8 @@
 	const slackQueryOk = $derived(page.url.searchParams.get('slack') === 'connected');
 
 	const GOOGLE_ERRORS: Record<string, string> = {
-		pro: '無料プランで繋げる数を超えています。',
-		unconfigured: 'Google の OAuth がまだ設定されていません。運営にお問い合わせください。',
+		pro: 'Free で繋げる数を超えています。',
+		unconfigured: 'Google の OAuth がまだ設定されていません。管理者にお問い合わせください。',
 		state: '認可の照合に失敗しました。もう一度やり直してください。',
 		cancelled: '認可が完了しませんでした。'
 	};
@@ -107,20 +106,10 @@
 
 {#snippet proLock(label: string)}
 	<div class="dashed">
-		<p class="small"><strong>無料プランで繋げる連携は{data.connectionLimit}つまでです</strong></p>
+		<p class="small"><strong>Free で繋げる連携は{data.connectionLimit}つまでです</strong></p>
 		<p class="tiny muted">
-			いまは{data.connectionCount}つ繋がっています。{label} を足すと活動の空白が埋まり、休憩の誤判定が減ります。
-			掛け持ちで常駐先ごとにワークスペースが分かれている場合も、Pro なら全部まとめて1枚の稼働表にできます。
+			いまは{data.connectionCount}つ繋がっています。{label} も繋ぐには、管理者に Pro を付けてもらってください。
 		</p>
-		<div class="cluster up">
-			<form method="POST" action="/billing/checkout">
-				<input type="hidden" name="next" value="/connect" />
-				<button type="submit" class="mini">
-					Pro にする（¥{PRO_PRICE_JPY_INCL_TAX.toLocaleString('ja-JP')}/月）
-				</button>
-			</form>
-			<a href="/pricing" class="tiny">料金の詳細</a>
-		</div>
 	</div>
 {/snippet}
 
@@ -163,14 +152,12 @@
 			<h1>連携の設定</h1>
 			<p class="small muted">
 				繋いだサービスの活動時刻から稼働表を作ります。<strong>1つでも繋げば作れます。</strong>
-				複数繋ぐほど活動の空白が埋まり、休憩の誤判定が減ります{data.earlyAccess
-					? '（早期利用期間中はいくつでも繋げます）'
-					: `（無料プランで繋げるのは${data.connectionLimit}つまでです）`}。
+				複数繋ぐほど活動の空白が埋まり、休憩の誤判定が減ります{data.limited && data.plan !== 'pro'
+					? `（Free で繋げるのは${data.connectionLimit}つまでです）`
+					: ''}。
 			</p>
 		</div>
-		{#if data.earlyAccess}
-			<span class="tag info">早期利用期間・全機能開放中</span>
-		{:else}
+		{#if data.limited}
 			<span class="tag {data.plan === 'pro' ? 'pro' : ''}">
 				{data.plan === 'pro' ? 'Pro' : 'Free'}
 			</span>

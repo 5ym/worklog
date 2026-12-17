@@ -72,7 +72,7 @@ export const GET: RequestHandler = async ({ params, url, request }) => {
 	// 画面と同じく、壁に当たった事実は残す（どれだけ遡りたいかの需要データ）
 	if (access.wouldBeLocked) recordPaywallHit(userId, month);
 	if (!access.allowed) {
-		return deny(402, `${month} は Pro の対象です。無料プランで作れるのは ${access.floor} 以降です。`);
+		return deny(402, `${month} は Pro の対象です。Free で作れるのは ${access.floor} 以降です。`);
 	}
 
 	const reportParams = {

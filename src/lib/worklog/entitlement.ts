@@ -69,8 +69,8 @@ export interface MonthAccess {
 	floor: string;
 	/**
 	 * 制限を適用していれば Free ではロックされていた月か。
-	 * enforce=false（早期利用期間）でも立つ。「壁を立てていたら何人が当たったか」を
-	 * 測るために使う — 正式リリース時の境界を数字で決めるための唯一のデータ。
+	 * enforce=false（制限なし）でも立つ。「壁を立てていたら何人が当たったか」を
+	 * 測るために使う。
 	 */
 	wouldBeLocked: boolean;
 }
@@ -80,7 +80,7 @@ export function checkMonthAccess(args: {
 	month: string;
 	now: Date;
 	tz: string;
-	/** false ならプラン制限を適用しない(早期利用期間に全員へ開けるため) */
+	/** false ならプラン制限を適用しない(既定。全員に全期間・全ソースを開ける) */
 	enforce: boolean;
 }): MonthAccess {
 	const { plan, month, now, tz, enforce } = args;
@@ -99,7 +99,7 @@ export function checkMonthAccess(args: {
 	};
 }
 
-/** 持てる連携の数。Pro と早期利用期間は無制限。 */
+/** 持てる連携の数。Pro と制限なしの運用は無制限。 */
 export function connectionLimit(plan: Plan, enforce: boolean): number {
 	return plan === 'pro' || !enforce ? Infinity : FREE_CONNECTION_LIMIT;
 }
@@ -112,7 +112,7 @@ export interface ConnectionRef {
 /**
  * 集計に使ってよい連携を選ぶ。上限を超えている分は落とす。
  *
- * 早期利用期間に3つ繋いだ人が、制限の開始で全部使えなくなるのは筋が悪い。
+ * 制限なしで3つ繋いだ人が、制限を有効にしたときに全部使えなくなるのは筋が悪い。
  * **古いものから残す**ことで、最初に繋いだ本命が生き続ける。
  * 連携そのものは消さない（Pro にすればそのまま全部戻る）。
  */

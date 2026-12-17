@@ -35,8 +35,8 @@ export const load: PageServerLoad = async ({ params, url, locals, request }) => 
 
 	if (access.future) error(400, 'まだ来ていない月の稼働表は作れません。');
 
-	// 「どの月を作ろうとしたか」は早期利用期間（制限なし）でも記録する。
-	// 正式リリース時の境界を数字で決めるための唯一のデータなので、ここを落とさない。
+	// 「どの月を作ろうとしたか」は制限なしでも記録する。
+	// Free の境界を数字で決めるためのデータ。
 	if (access.wouldBeLocked) recordPaywallHit(userId, params.month);
 
 	if (!access.allowed) {

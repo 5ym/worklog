@@ -57,14 +57,14 @@ describe('checkMonthAccess', () => {
 		}
 	});
 
-	it('enforce=false なら Free でも全期間を開ける(早期利用期間)', () => {
+	it('enforce=false なら Free でも全期間を開ける(制限なしの運用)', () => {
 		expect(access('free', '2020-01', false).allowed).toBe(true);
 		// ただし未来は開かない(データが存在しないため)
 		expect(access('free', '2026-08', false).allowed).toBe(false);
 	});
 
 	it('wouldBeLocked は制限を外しても立つ(計測を落とさないため)', () => {
-		// 早期利用期間: 通すが「本来ロックだった」ことは記録できる
+		// 制限なし: 通すが「本来ロックだった」ことは記録できる
 		expect(access('free', '2026-05', false)).toMatchObject({
 			allowed: true,
 			wouldBeLocked: true
@@ -90,14 +90,14 @@ describe('連携数の上限', () => {
 		{ id: 'c2', createdAt: 200 }
 	];
 
-	it('Free は1つまで、Pro と早期利用期間は無制限', () => {
+	it('Free は1つまで、Pro と制限なしの運用は無制限', () => {
 		expect(connectionLimit('free', true)).toBe(1);
 		expect(connectionLimit('pro', true)).toBe(Infinity);
 		expect(connectionLimit('free', false)).toBe(Infinity);
 	});
 
 	it('上限を超えた分は落とすが、残すのは古いほう', () => {
-		// 早期利用期間に3つ繋いだ人が制限開始で全部使えなくなるのは筋が悪い。
+		// 制限なしで3つ繋いだ人が制限開始で全部使えなくなるのは筋が悪い。
 		// 最初に繋いだ本命が生き残る。
 		expect(usableConnectionIds('free', true, conns)).toEqual(new Set(['c1']));
 	});

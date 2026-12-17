@@ -16,7 +16,7 @@
  * ここ(全画面で読む)に置くのは共通の土台だけ。順番は Pico と同じ
  * variables → layout → content → forms → components → utilities を崩さない。
  * 一部の画面でしか描かない要素の部品は、その要素を描く画面(.svelte)のスクリプトで import する:
- * content の table は表のある6画面(トップ・稼働表の LP・稼働表・料金・プライバシー・管理)、
+ * content の table は表のある6画面(トップ・稼働表の LP・稼働表・プライバシー・管理)、
  * content の figure は LP の3枚(トップ・日報・稼働表の見本の <figure>)、
  * forms の input-datetime はトップ(月)と稼働表(時刻)、components の modal は稼働表(日報の <dialog>)。
  * <style> の中で @import してはいけない(部品がその画面用に scoped され、使う所ごとに複製される)。
@@ -732,12 +732,6 @@ details.fold > .inner {
 	color: var(--pico-primary);
 	font-size: 0.78rem;
 	font-weight: 700;
-}
-/* 無料で何ができるか。一番よく読まれる行なので、縦線を引いて本文から離す */
-.free {
-	border-left: 3px solid var(--wl-accent);
-	padding-left: 0.7rem;
-	font-size: 0.925rem;
 }
 /* 出力の見本。画面の切り抜きに見えるよう、上に窓の帯を付ける */
 .preview {

@@ -1,15 +1,13 @@
 import { db, nowSec } from './db';
 import { funnel } from './admin';
 import { DIGEST_HOUR, DIGEST_TZ } from './env';
-import { notifyDigest, notifyEvent } from './notify';
+import { notifyDigest } from './notify';
 import { makeFormatter } from '#lib/worklog/dates.js';
 import {
-	EXIT_GENERATED,
 	diagnose,
 	dueDay,
 	formatActivity,
 	formatDigest,
-	reachedExit,
 	sameSnapshot,
 	type FunnelSnapshot
 } from '#lib/worklog/digest.js';
@@ -78,11 +76,4 @@ export function maybeSendDigest(now: number = nowSec()): void {
 
 	setState(SNAPSHOT_KEY, JSON.stringify(current));
 	notifyDigest(day, formatDigest(current, previous) + formatActivity(activity), diagnose(current));
-
-	if (reachedExit(current, previous)) {
-		notifyEvent('早期利用期間の終了条件に到達', [
-			{ title: '稼働表を生成した人', value: `${current.generated} 人（条件は ${EXIT_GENERATED} 人）` },
-			{ title: '次にやること', value: '2週間前に画面で告知して、月の半ばに制限を有効にする' }
-		]);
-	}
 }

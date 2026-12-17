@@ -107,7 +107,7 @@ export function upsertUserByIdentity(identity: ExternalIdentity): string {
 	if (linked) return userId;
 
 	// 新規登録を通知する。ログインは通知しない（毎回来ると見なくなる）。
-	// 通算の人数を添えるのは、早期利用期間の終了条件が「生成できた人が30人」だから。
+	// 通算の人数を添えて、伸び方を通知だけで追えるようにする。
 	// 数字が動くのを見ていたい。
 	const total = (
 		conn.prepare('SELECT COUNT(*) AS n FROM users').get() as { n: number } | null

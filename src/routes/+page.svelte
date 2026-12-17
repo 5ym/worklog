@@ -1,7 +1,6 @@
 <script lang="ts">
 	import type { PageProps } from './$types';
 	import { SOURCES, SOURCE_LABELS } from '#lib/sources.js';
-	import { FREE_CONNECTION_LIMIT, PRO_PRICE_JPY_INCL_TAX } from '#lib/pricing.js';
 	import { fmtHM } from '#lib/worklog/dates.js';
 	import Start from '#lib/components/Start.svelte';
 	import '@sveti/blades/content/table';
@@ -64,17 +63,6 @@
 					{SOURCE_LABELS.join('・')} の活動ログから、その日の日報と、月末の稼働表の下書きを作ります。
 					常駐エージェントのインストールは不要で、<strong>過去の日にも月にも遡って作れます</strong>。
 				</p>
-
-				{#if data.earlyAccess}
-					<p class="free">
-						<strong>早期利用期間中で、全機能を無料で開放しています。</strong>過去の月もすべて生成できます。
-					</p>
-				{:else}
-					<p class="free">
-						<strong>今月と先月は無料です。</strong>連携は{FREE_CONNECTION_LIMIT}つまでで、Excel / CSV / TSV
-						の出力まで無料プランに含まれます。
-					</p>
-				{/if}
 
 				<Start github={data.config.github} google={data.googleLoginReady} />
 			</div>
@@ -159,7 +147,7 @@
 					<span class="n">1</span>
 					<div>
 						<strong>ログインする</strong>
-						<p class="small muted">Google か GitHub で。登録の手続きもカード登録もありません。</p>
+						<p class="small muted">Google か GitHub で。登録の手続きはありません。</p>
 					</div>
 				</li>
 				<li>
@@ -228,9 +216,7 @@
 				<h1>稼働表をつくる</h1>
 				<p class="small muted">対象の月を選ぶと、その月の稼働表を生成します。</p>
 			</div>
-			{#if data.earlyAccess}
-				<span class="tag info">早期利用期間・全機能開放中</span>
-			{:else}
+			{#if data.limited}
 				<span class="tag {data.plan === 'pro' ? 'pro' : ''}">
 					{data.plan === 'pro' ? 'Pro' : 'Free'}
 				</span>
@@ -294,17 +280,10 @@
 					{/if}
 				</form>
 
-				{#if data.earlyAccess}
+				{#if data.limited && data.plan !== 'pro'}
 					<p class="tiny muted">
-						早期利用期間中のため、<strong>どの月でも生成できます</strong>。
-						正式リリース後は無料プランが今月と先月のみになります。
-						<a href="/pricing">料金</a>
-					</p>
-				{:else if data.plan !== 'pro'}
-					<p class="tiny muted">
-						無料プランの対象は <strong>{data.freeFloor} 以降</strong>（今月と先月）です。
-						それより前の月は Pro（¥{PRO_PRICE_JPY_INCL_TAX.toLocaleString('ja-JP')}/月）で作れます。
-						<a href="/pricing">料金</a>
+						Free の対象は <strong>{data.freeFloor} 以降</strong>（今月と先月）です。
+						それより前の月は、管理者に Pro を付けてもらうと作れます。
 					</p>
 				{/if}
 			</div>
@@ -317,7 +296,7 @@
 					{#each data.sources.filter((s) => !data.connections?.[s.kind].length) as s (s.kind)}
 						<li>
 							<strong>{s.label}</strong> <span class="muted">{s.description}</span>
-							{#if !data.earlyAccess && data.plan !== 'pro' && !data.canAdd}
+							{#if data.limited && data.plan !== 'pro' && !data.canAdd}
 								<span class="tag pro">Pro</span>
 							{/if}
 						</li>
