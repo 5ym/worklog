@@ -41,7 +41,7 @@ export function checkMonthAccess(
 	return checkMonthAccessRule({ plan, month, now, tz, enforce: ENFORCE_PLAN_LIMITS });
 }
 
-/** そのユーザーが持てる連携の上限。Pro と早期利用期間は Infinity。 */
+/** そのユーザーが持てる連携の上限。Pro と制限なしの運用では Infinity。 */
 export function connectionLimitFor(plan: Plan): number {
 	return connectionLimit(plan, ENFORCE_PLAN_LIMITS);
 }
@@ -74,14 +74,12 @@ export function usableConnections(userId: string, plan: Plan): Set<string> {
 	);
 }
 
-/** 早期利用期間中（制限を適用しない）かどうか。画面の文言を切り替えるのに使う。 */
-export const EARLY_ACCESS = !ENFORCE_PLAN_LIMITS;
+/** プラン制限を適用しているか。画面の文言を切り替えるのに使う（適用していない制限を画面が告知しないため）。 */
+export const PLAN_LIMITED = ENFORCE_PLAN_LIMITS;
 
 /**
- * 本来ロックされていた月の記録を残す。「どれだけ遡りたいか」はフェーズ1で最も知りたい
- * 需要データなので、paywall を壁としてだけでなく計測装置としても使う。
- *
- * 早期利用期間（制限なし）でも記録する。実際にブロックしたかは enforced で区別する。
+ * 本来ロックされていた月の記録を残す。「どれだけ遡りたいか」を後から数えられるようにする。
+ * 制限を適用していないときも記録する。実際にブロックしたかは enforced で区別する。
  */
 export function recordPaywallHit(userId: string, requestedMonth: string): void {
 	db()

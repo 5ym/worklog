@@ -305,7 +305,7 @@ async function runReport(userId: string, params: ReportParams, plan: Plan): Prom
 	const summaries = summarize(events, params);
 
 	// 生成したという事実だけを残す（稼働表の中身は保存しない）。
-	// 早期利用期間の終了条件と、流入から「1枚出せた」までの到達率を測る唯一の材料。
+	// 流入から「1枚出せた」までの到達率を測る唯一の材料。
 	recordReportRun({
 		userId,
 		month: params.month,

@@ -22,9 +22,6 @@ export interface FunnelSnapshot {
 	runs: number;
 }
 
-/** 早期利用期間の終了条件（0006）。「稼働表を生成した人」がこの数に達したら告知に入る。 */
-export const EXIT_GENERATED = 30;
-
 /**
  * 送る日を決める。送信済みの日付と違えば送る、という使い方をする。
  *
@@ -122,11 +119,6 @@ export function formatActivity(items: ActivityItem[]): string {
 	}
 	// 既知のイベント以外は出さない（増やすときはラベルごと足す）
 	return lines.length > 2 ? lines.join('\n') : '';
-}
-
-/** 早期利用期間の終了条件に届いたか。届いた回だけ通知する。 */
-export function reachedExit(now: FunnelSnapshot, prev: FunnelSnapshot | null): boolean {
-	return now.generated >= EXIT_GENERATED && (prev?.generated ?? 0) < EXIT_GENERATED;
 }
 
 export function sameSnapshot(a: FunnelSnapshot, b: FunnelSnapshot | null): boolean {

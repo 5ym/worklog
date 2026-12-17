@@ -130,7 +130,6 @@
 							<li class="mail">{data.user.email}</li>
 						{/if}
 						<li><a href="/account">アカウント</a></li>
-						<li><a href="/pricing">料金</a></li>
 						<!--
 							ボタンは li の直下に置く。li > form > button にすると当たり判定が form 側に付き、
 							ホバーの色は出るのにクリックが button へ届かない（＝押しても何も起きない）。
@@ -143,7 +142,6 @@
 			{:else}
 				<a href="/nippou" class="button ghost hide-sp" aria-current={here('/nippou')}>日報</a>
 				<a href="/kadouhyou" class="button ghost hide-sp" aria-current={here('/kadouhyou')}>稼働表</a>
-				<a href="/pricing" class="button ghost" aria-current={here('/pricing')}>料金</a>
 				<a href="/login" class="button">ログイン</a>
 			{/if}
 		</nav>
@@ -159,10 +157,8 @@
 				生成される稼働表は活動ログからの<strong>推定値</strong>です。労務の正式記録ではなく、提出前に本人が確認する下書きとして使ってください。
 			</p>
 			<nav class="tiny">
-				<a href="/pricing">料金</a>
 				<a href="/terms">利用規約</a>
 				<a href="/privacy">プライバシーポリシー</a>
-				<a href="/legal">特定商取引法に基づく表記</a>
 			</nav>
 		</div>
 	</footer>

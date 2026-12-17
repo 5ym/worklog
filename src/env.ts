@@ -37,11 +37,6 @@ export const variables = defineEnvVars({
 	GOOGLE_CLIENT_ID: optional,
 	GOOGLE_CLIENT_SECRET: optional,
 
-	// --- 課金 ---
-	STRIPE_SECRET_KEY: optional,
-	STRIPE_PRICE_ID: optional,
-	STRIPE_WEBHOOK_SECRET: optional,
-
 	// --- テスト専用 (E2E がスタブへ向ける。本番では設定しない) ---
 	E2E_LOGIN_SECRET: optional,
 	SLACK_API_BASE: optional,
@@ -57,7 +52,6 @@ export const variables = defineEnvVars({
 	GOOGLE_LOGIN_AUTH_BASE: optional,
 	GOOGLE_LOGIN_TOKEN_BASE: optional,
 	GOOGLE_LOGIN_USERINFO_BASE: optional,
-	STRIPE_API_BASE: optional,
 	// CSV の API が Plane を待つ時間 (ms)。E2E で「待ちきれなかった」を短く起こす用。dev のときだけ読む
 	REPORT_API_WAIT_MS: optional
 });

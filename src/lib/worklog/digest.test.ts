@@ -5,7 +5,6 @@ import {
 	dueDay,
 	formatActivity,
 	formatDigest,
-	reachedExit,
 	sameSnapshot,
 	type FunnelSnapshot
 } from './digest';
@@ -92,20 +91,6 @@ describe('formatDigest', () => {
 
 	it('前回が無ければ増分を出さない', () => {
 		expect(formatDigest(snap({ users: 5 }), null)).not.toContain('+');
-	});
-});
-
-describe('reachedExit', () => {
-	it('30人に届いた回だけ true', () => {
-		expect(reachedExit(snap({ generated: 30 }), snap({ generated: 29 }))).toBe(true);
-	});
-
-	it('すでに超えていたら二度目は通知しない', () => {
-		expect(reachedExit(snap({ generated: 31 }), snap({ generated: 30 }))).toBe(false);
-	});
-
-	it('届いていなければ false', () => {
-		expect(reachedExit(snap({ generated: 29 }), snap({ generated: 20 }))).toBe(false);
 	});
 });
 

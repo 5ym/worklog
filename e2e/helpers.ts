@@ -316,69 +316,6 @@ export function text(html: string): string {
 }
 
 
-// ---------- Stripe ----------
-
-export const STRIPE_CUSTOMER = 'cus_e2e';
-export const STRIPE_SUBSCRIPTION = 'sub_e2e';
-
-export interface StripeSubscriptionState {
-	status: string;
-	cancelAtPeriodEnd?: boolean;
-	/**
-	 * 実際の Stripe は、請求ポータルからの期末解約で cancel_at_period_end を立てず
-	 * cancel_at に日時を入れてくる。その形も再現できるようにしておく。
-	 */
-	cancelAt?: number;
-	currentPeriodEnd?: number;
-	userId?: string;
-}
-
-/** applySubscription が読む形の subscription オブジェクト。 */
-export function stripeSubscription(state: StripeSubscriptionState) {
-	return {
-		id: STRIPE_SUBSCRIPTION,
-		object: 'subscription',
-		status: state.status,
-		customer: STRIPE_CUSTOMER,
-		cancel_at_period_end: state.cancelAtPeriodEnd ?? false,
-		cancel_at: state.cancelAt ?? null,
-		metadata: state.userId ? { worklog_user_id: state.userId } : {},
-		items: {
-			object: 'list',
-			data: [{ id: 'si_e2e', current_period_end: state.currentPeriodEnd ?? 1800000000 }]
-		}
-	};
-}
-
-/**
- * Stripe API のスタブ。Checkout / Portal / Customer / Subscription 取得だけ返す。
- * webhook の署名検証は本物の SDK が行うので、テスト側で署名を作る（ネットワーク不要）。
- */
-export function startStripeStub(getSub: () => StripeSubscriptionState, checkoutUrl = 'https://checkout.example/pay') {
-	return startStub('stripe', (req, path) => {
-		if (path === '/v1/customers') {
-			return Response.json({ id: STRIPE_CUSTOMER, object: 'customer' });
-		}
-		if (path === '/v1/checkout/sessions') {
-			return Response.json({ id: 'cs_e2e', object: 'checkout.session', url: checkoutUrl });
-		}
-		if (path.startsWith('/v1/checkout/sessions/')) {
-			return Response.json({
-				id: 'cs_e2e',
-				object: 'checkout.session',
-				subscription: stripeSubscription(getSub())
-			});
-		}
-		if (path.startsWith('/v1/subscriptions/')) {
-			return Response.json(stripeSubscription(getSub()));
-		}
-		if (path === '/v1/billing_portal/sessions') {
-			return Response.json({ object: 'billing_portal.session', url: 'https://portal.example/manage' });
-		}
-		return null;
-	});
-}
-
 /** Mattermost の incoming webhook。受け取った本文を溜めて検証できるようにする。 */
 export function startMattermostStub() {
 	const received: Record<string, unknown>[] = [];

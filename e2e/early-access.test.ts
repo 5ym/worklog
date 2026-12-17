@@ -4,12 +4,11 @@ import { Client, githubAppEnv, startApp, startSlackStub, text, type App } from '
 import { addMonths, previousMonth } from '../src/lib/worklog/dates';
 
 /**
- * 早期利用期間（ENFORCE_PLAN_LIMITS=false）の検証。
- * フェーズ1で本番に投入する設定なので、こちらも通しておく。
+ * 制限なし（ENFORCE_PLAN_LIMITS を指定しない＝既定）の検証。自分で動かすときの標準の設定。
  *
  * 確認したいのは2点:
  *   1. Free でも全期間・全ソースが使える
- *   2. それでも「本来ロックだった月」の記録は残る（正式リリース時の境界を決めるデータ）
+ *   2. それでも「本来ロックだった月」の記録は残る
  */
 
 const E2E_SECRET = 'e2e-secret';
@@ -26,8 +25,7 @@ beforeAll(async () => {
 	app = await startApp({
 		SLACK_API_BASE: stub.url,
 		E2E_LOGIN_SECRET: E2E_SECRET,
-		...githubAppEnv(),
-		ENFORCE_PLAN_LIMITS: 'false'
+		...githubAppEnv()
 	});
 	c = new Client(app.origin);
 	await c.post('/auth/e2e', { secret: E2E_SECRET, email: 'early@example.com' });
@@ -39,13 +37,16 @@ afterAll(() => {
 	stub?.close();
 });
 
-it('画面が早期利用期間だと明示する（適用していない制限を告知しない）', async () => {
-	const home = text((await c.get('/')).html);
-	expect(home).toContain('早期利用期間');
-	expect(home).not.toContain('無料プランの対象は');
-
-	const pricing = text((await c.get('/pricing')).html);
-	expect(pricing).toContain('全機能を無料で開放しています');
+it('適用していない制限を画面が告知しない', async () => {
+	for (const path of ['/', '/connect', '/account']) {
+		const html = (await c.get(path)).html;
+		const page = text(html);
+		expect(page).not.toContain('Free の対象は');
+		expect(page).not.toContain('Free で作れるのは');
+		expect(page).not.toContain('早期利用期間');
+		// プランの札（Free / Pro）も出さない
+		expect(html).not.toMatch(/>\s*(Free|Pro)\s*</);
+	}
 });
 
 it('Free でも Free の範囲外の月を作れる', async () => {

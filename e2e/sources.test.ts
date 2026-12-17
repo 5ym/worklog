@@ -767,7 +767,7 @@ it('到達率を毎朝1通だけ通知する（動きが無い日は送らない
 		// 同じ日に何度アクセスしても2通目は来ない
 		const before = rc.received().length;
 		await c14.get('/');
-		await c14.get('/pricing');
+		await c14.get('/terms');
 		await Bun.sleep(300);
 		expect(rc.received().length).toBe(before);
 	} finally {

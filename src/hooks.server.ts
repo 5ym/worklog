@@ -49,16 +49,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 
 	/*
 	 * 自前では外部リソースを一切読み込まないので、CSP は素で厳しくできる。
-	 * 例外が2つある。
-	 *
-	 *   1. Stripe Checkout / Portal は**別オリジンへのページ遷移**なので form-action だけ許す
-	 *   2. Cloudflare Web Analytics は **Cloudflare が HTML に script を差し込む**ので、
-	 *      こちらが許可しない限り必ずブロックされる（実際にブロックされて計測が動いていなかった）
-	 *
-	 * 2 は「外部に何も送らない」構成をひとつ崩す。それでも入れているのは、
-	 * **どこから来て何人が離脱したかが分からないと、次に何を直すか決められない**ため。
-	 * 送られるのは閲覧したパスと参照元だけで、cookie も個人の識別子も使わない
-	 * （プライバシーポリシーにも明記する）。
+	 * 前段で解析用の script を差し込む (Cloudflare Web Analytics など) なら、
+	 * その配信元を script-src / connect-src に足すこと。足さないと必ずブロックされる。
 	 */
 	response.headers.set(
 		'Content-Security-Policy',
@@ -66,11 +58,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 			"default-src 'self'",
 			"img-src 'self' data:",
 			// SvelteKit のハイドレーションはインラインスクリプトを使うため unsafe-inline が必要
-			"script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com",
+			"script-src 'self' 'unsafe-inline'",
 			"style-src 'self' 'unsafe-inline'",
-			// 計測ビーコンの送信先
-			"connect-src 'self' https://cloudflareinsights.com https://static.cloudflareinsights.com",
-			"form-action 'self' https://checkout.stripe.com https://billing.stripe.com",
+			"connect-src 'self'",
+			"form-action 'self'",
 			"frame-ancestors 'none'",
 			"base-uri 'self'",
 			"object-src 'none'"

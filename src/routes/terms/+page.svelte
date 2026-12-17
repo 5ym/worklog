@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { OPERATOR, field, missingOperatorFields } from '#lib/legal.js';
 	import { SOURCE_LABELS } from '#lib/sources.js';
-	import { PRO_PRICE_JPY_INCL_TAX } from '#lib/pricing.js';
 
 	const missing = missingOperatorFields();
 </script>
@@ -16,10 +15,18 @@
 		<p class="tiny muted">最終改定日: {field(OPERATOR.updatedAt)}</p>
 	</div>
 
+	<!-- 雛形。運営する人が自分の運用に合わせて書き換える（README の「自分で動かす」） -->
+	<div class="note warn">
+		<span>
+			<strong>これは雛形です。</strong>このサーバーを運営する人が、実際の運用（料金の有無・準拠法・連絡先など）に合わせて
+			<code>src/routes/terms/+page.svelte</code> と <code>src/lib/legal.ts</code> を書き換えてください。
+		</span>
+	</div>
+
 	{#if missing.length}
 		<div class="note warn">
 			<span>
-				事業者情報が未記入です（{missing.join('・')}）。<code>src/lib/legal.ts</code> を編集してください。
+				運営者の情報が未記入です（{missing.join('・')}）。<code>src/lib/legal.ts</code> を編集してください。
 			</span>
 		</div>
 	{/if}
@@ -47,7 +54,7 @@
 	<section>
 		<h2>第2条（アカウント）</h2>
 		<p>
-			本サービスの利用には GitHub アカウントによるログインが必要です。利用者は自己の責任でアカウントを管理し、
+			本サービスの利用には GitHub または Google のアカウントによるログインが必要です。利用者は自己の責任でアカウントを管理し、
 			第三者に利用させてはなりません。
 		</p>
 	</section>
@@ -67,21 +74,7 @@
 
 	<section>
 		<h2>第4条（料金）</h2>
-		<p>
-			無料プランは料金なしで利用できます。Pro プランは月額 {PRO_PRICE_JPY_INCL_TAX.toLocaleString('ja-JP')}円（税込）とし、
-			Stripe を通じたクレジットカード決済により、毎月自動で更新されます。
-		</p>
-		<p>
-			<strong>現在は早期利用期間として、Pro プランの機能を含むすべての機能を無料で開放しています。</strong>
-			無料開放を終了する場合は、事前に本サービス上で告知します。告知前に自動で課金が始まることはありません。
-		</p>
-		<p>
-			解約はアカウント画面からいつでも行えます。解約後も、支払い済みの期間の末日までは Pro プランの機能を利用できます。
-			日割りでの返金は行いません。
-		</p>
-		<p>
-			料金およびプランの内容は変更する場合があります。変更する場合は、本サービス上で事前に告知します。
-		</p>
+		<p>［料金を定める場合は、ここに金額・支払い方法・解約の条件を書く。無料で提供するなら、その旨を書く］</p>
 	</section>
 
 	<section>
@@ -106,8 +99,8 @@
 			一部または全部の機能が利用できなくなる場合があります。
 		</p>
 		<p>
-			本サービスの提供を終了する場合は、可能な限り事前に告知します。有料プランの利用者に対しては、
-			未経過期間に相当する料金を返金します。
+			本サービスの提供を終了する場合は、可能な限り事前に告知します。
+			［料金を取る場合は、終了時の返金の条件をここに書く］
 		</p>
 	</section>
 

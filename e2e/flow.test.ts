@@ -71,9 +71,9 @@ describe('未ログイン', () => {
 		// トップは入口の一覧。日報と稼働表の両方がその言葉で見える
 		expect(text(lp.html)).toContain('日報、書かずに作れます');
 		expect(text(lp.html)).toContain('先月の稼働表、今から作れます');
-		// 無料枠は「今月＋先月」で「連携1つまで」。両方を書いていないと過小・過大表現になる
-		expect(text(lp.html)).toContain('今月と先月は無料です');
-		expect(text(lp.html)).toContain('連携は1つまで');
+		// ホスト版の売り文句（料金・無料枠）は出さない
+		expect(text(lp.html)).not.toContain('無料');
+		expect(lp.html).not.toContain('/pricing');
 
 		for (const path of ['/connect', '/account']) {
 			const r = await c.get(path);
@@ -82,10 +82,18 @@ describe('未ログイン', () => {
 		}
 	});
 
-	it('料金と法務のページが開く', async () => {
+	it('規約とポリシーの雛形が開き、雛形だと分かる', async () => {
 		const c = new Client(app.origin);
-		for (const path of ['/pricing', '/terms', '/privacy', '/legal']) {
-			expect((await c.get(path)).status).toBe(200);
+		for (const path of ['/terms', '/privacy']) {
+			const res = await c.get(path);
+			expect(res.status).toBe(200);
+			expect(text(res.html)).toContain('これは雛形です');
+			expect(text(res.html)).not.toContain('Stripe');
+			expect(text(res.html)).not.toContain('Cloudflare');
+		}
+		// 課金・料金・特商法の口は無い
+		for (const path of ['/pricing', '/legal', '/billing/checkout', '/billing/webhook']) {
+			expect((await c.get(path)).status).toBe(404);
 		}
 	});
 });
@@ -440,7 +448,8 @@ describe('Free ユーザーの一周', () => {
 
 		expect(res.status).toBe(200);
 		expect(text(res.html)).toContain(`${locked} は Pro の対象です`);
-		expect(text(res.html)).toContain('Pro にアップグレード');
+		expect(text(res.html)).toContain('管理者に Pro を付けてもらって');
+		expect(res.html).not.toContain('/billing');
 
 		const db = new Database(app.dbPath, { readonly: true });
 		const hits = db
@@ -664,15 +673,13 @@ describe('ヘッダーのログアウト', () => {
 });
 
 describe('CSP', () => {
-	it('計測ビーコンを許可しつつ、それ以外の外部は塞いだままにする', async () => {
+	it('外部は塞いだままにする', async () => {
 		const res = await fetch(`${app.origin}/`, { redirect: 'manual' });
 		const csp = res.headers.get('content-security-policy') ?? '';
 
-		// Cloudflare が HTML に差し込むので、許可しないと計測が動かない
-		expect(csp).toContain('https://static.cloudflareinsights.com');
-		expect(csp).toContain('https://cloudflareinsights.com');
-
-		// 緩めたのはここだけ。他は自分自身のみ
+		expect(csp).not.toContain('cloudflareinsights');
+		expect(csp).not.toContain('stripe');
+		expect(csp).toContain("form-action 'self'");
 		expect(csp).toContain("default-src 'self'");
 		expect(csp).toContain("object-src 'none'");
 		expect(csp).toContain("frame-ancestors 'none'");

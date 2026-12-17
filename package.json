@@ -27,10 +27,7 @@
 		"typescript": "~6.0.3",
 		"vite": "^8.4.4"
 	},
-	"description": "API ログから稼働表の下書きを生成する",
-	"dependencies": {
-		"stripe": "^23.3.0"
-	},
+	"description": "API のログから稼働表と日報の下書きを生成する",
 	"imports": {
 		"#lib/*": "./src/lib/*"
 	}

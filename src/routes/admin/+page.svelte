@@ -5,7 +5,7 @@
 
 	let { data, form }: PageProps = $props();
 
-	// 到達率の行。0006 の終了条件は「稼働表を生成した」の人数を見る。
+	// 到達率の行。
 	const funnelRows = $derived([
 		{ label: '登録した', n: data.overview.funnel.users },
 		{ label: '1つ以上連携した', n: data.overview.funnel.connected },
@@ -37,7 +37,7 @@
 			</p>
 		</div>
 		<!--
-			いま本番で制限が効いているかの表示。切り替えはここからできない（意図的）。
+			いま制限が効いているかの表示。切り替えはここからできない（意図的）。
 			知りたいのは「いまどうなっているか」であって、web から切り替えたいわけではない。
 		-->
 		<div class="flag panel">
@@ -45,9 +45,9 @@
 			{#if data.enforcePlanLimits}
 				<div class="val">適用中</div>
 			{:else}
-				<div class="val early">早期利用期間（未適用）</div>
+				<div class="val early">未適用（全員が全期間・全ソース）</div>
 			{/if}
-			<div class="tiny faint">切り替えは <code>ENFORCE_PLAN_LIMITS</code>（デプロイ）</div>
+			<div class="tiny faint">切り替えは環境変数 <code>ENFORCE_PLAN_LIMITS</code></div>
 		</div>
 	</div>
 
@@ -60,7 +60,6 @@
 		<div class="panel">
 			<div class="tiny muted">Pro</div>
 			<div class="big nums">{data.overview.pro}</div>
-			<div class="tiny faint nums">Stripe 顧客 {data.overview.withStripe}</div>
 		</div>
 		<div class="panel">
 			<div class="tiny muted">既定を保存した人</div>
@@ -69,8 +68,7 @@
 	</div>
 
 	<!--
-		到達率。0006 の終了条件（生成した人が30人）はここの「生成した」を見る。
-		一番見たいのは「生成した」と「活動があった」の差で、そこが厚いなら
+		到達率。一番見たいのは「生成した」と「活動があった」の差で、そこが厚いなら
 		宣伝より先に精度か連携の説明を直すべきという判断になる。
 	-->
 	<section class="panel body">
@@ -92,7 +90,6 @@
 		</table>
 		<p class="tiny muted">
 			生成の総回数 {data.overview.funnel.runs}（同じ人の再計算も含む）。
-			<strong>「稼働表を生成した」が30人</strong>に達したら、プラン制限の適用を検討する（0006）。
 			生成したのに活動が0件の人が多いなら、宣伝より先に連携の説明か推定の精度を直す。
 		</p>
 	</section>
@@ -165,8 +162,8 @@
 	<section class="panel body">
 		<h2>対象外の月を作ろうとした回数</h2>
 		<p class="tiny muted">
-			正式リリース時に無料枠の境界（今月＋先月）を決めるためのデータ。
-			<code>enforced=0</code> は早期利用期間で通したもの。
+			Free の境界（今月＋先月）より前の月を開こうとした記録。
+			<code>enforced=0</code> は制限を適用せずに通したもの。
 		</p>
 		{#if data.paywall.length === 0}
 			<p class="small muted">まだありません。</p>
@@ -231,7 +228,7 @@
 							<!-- 何で入っているか。GitHub と Google が同じ人に紐づいたかがここで分かる -->
 							<td class="tiny">{u.providers ?? '—'}</td>
 							<td class="tiny">
-								{u.plan}{u.subscriptionStatus ? `（${u.subscriptionStatus}）` : ''}
+								{u.plan}
 							</td>
 							<td class="tiny">{u.kinds ?? '—'}</td>
 							<td class="tiny nowrap nums">{dt(u.createdAt)}</td>

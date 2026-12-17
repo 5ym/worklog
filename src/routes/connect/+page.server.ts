@@ -109,7 +109,7 @@ const connect = (kind: SourceKind): Action =>
 			recordFunnelEvent(userId, 'connect_error', kind);
 			return fail(403, {
 				kind,
-				error: '無料プランで繋げる連携は1つまでです。増やすには Pro にしてください。'
+				error: 'Free で繋げる連携は1つまでです。増やすには管理者に Pro を付けてもらってください。'
 			});
 		}
 

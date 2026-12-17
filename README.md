@@ -14,14 +14,14 @@ Slack / GitHub / GitLab / Backlog / Jira / OpenProject / Redmine / Plane / Googl
 
 | ディレクトリ | 役割 |
 | --- | --- |
-| [`src/routes/`](src/routes/) | 画面（ログイン → 連携設定 → 月選択 → 稼働表 → 課金） |
+| [`src/routes/`](src/routes/) | 画面（ログイン → 連携設定 → 月選択 → 稼働表・日報） |
 | [`src/lib/worklog/`](src/lib/worklog/) | 集計ロジックとプラン判定ルール。純粋関数のみで、**テストはここに集中している** |
 | [`src/lib/server/sources/`](src/lib/server/sources/) | 取得ソース別クライアント（一覧は [`src/lib/sources.ts`](src/lib/sources.ts)） |
-| [`src/lib/server/`](src/lib/server/) | 認証・SQLite・トークン暗号化・プラン判定・Stripe |
-| [`src/lib/legal.ts`](src/lib/legal.ts) | 事業者情報（利用規約・プライバシーポリシー・特定商取引法表記に出る）。公開して運営するなら埋める |
+| [`src/lib/server/`](src/lib/server/) | 認証・SQLite・トークン暗号化・プラン判定 |
+| [`src/lib/legal.ts`](src/lib/legal.ts) | 運営者の情報（利用規約・プライバシーポリシーの雛形に出る）。人に使わせるなら埋める |
 | [`docs/`](docs/) | 自分で動かすときの設定・決定記録・調査（[索引](docs/README.md)） |
 
-SvelteKit + SQLite（`bun:sqlite`）+ [Blades の Pico](https://blades.dev/css/pico/)（Pico CSS を引き継いだもの）+ Stripe。
+SvelteKit + SQLite（`bun:sqlite`）+ [Blades の Pico](https://blades.dev/css/pico/)（Pico CSS を引き継いだもの）。
 
 見た目は [`src/app.css`](src/app.css) 一枚（素の CSS。Pico を `@layer` に入れて読み、当たって困る部品だけ打ち消す）に
 共通クラスを置き、画面ごとの調整は各 `.svelte` の `<style>` に閉じる。
@@ -30,17 +30,17 @@ SvelteKit + SQLite（`bun:sqlite`）+ [Blades の Pico](https://blades.dev/css/p
 
 ## 自分で動かす
 
-イメージは配布していないので、リポジトリからビルドする。
+イメージは `ghcr.io/5ym/worklog` に置いてある（main の最新は `latest` とコミットの sha。`v1.2.3` を打つと `1.2.3` と `1.2`。linux/amd64 と linux/arm64）。
 
 ```sh
-docker build -t worklog .
 docker run -d --name worklog -p 3000:3000 \
   -v worklog-data:/usr/src/app/data \
   -e ENCRYPTION_KEY="$(openssl rand -base64 32)" \
-  -e ENFORCE_PLAN_LIMITS=false \
   -e GITHUB_CLIENT_ID=... -e GITHUB_CLIENT_SECRET=... \
-  worklog
+  ghcr.io/5ym/worklog
 ```
+
+自分でビルドするなら `docker build -t worklog .`。
 
 `ENCRYPTION_KEY` は一度決めたら変えない（変えると保存済みの資格情報が全部読めなくなる）。
 前段に HTTPS のリバースプロキシを置き、Host ヘッダをそのまま渡す。死活は `/healthz`。
@@ -54,14 +54,13 @@ docker run -d --name worklog -p 3000:3000 \
 | 変数 | |
 | --- | --- |
 | `ENCRYPTION_KEY` | **必須。** 資格情報を暗号化する鍵（`openssl rand -base64 32`） |
-| `ENFORCE_PLAN_LIMITS` | 未設定だと運営時の Free / Pro の制限が効く。課金せずに使うなら `false` |
+| `ENFORCE_PLAN_LIMITS` | 既定は制限なし（全員が全期間・全ソース）。`true` で Free を「今月と先月・連携1つまで」にする（[docs](docs/self-hosting.md#プラン制限と管理)） |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | ログイン（GitHub OAuth App） |
 | `GOOGLE_LOGIN_CLIENT_ID` / `GOOGLE_LOGIN_SECRET` | ログイン（Google） |
 | `GITHUB_APP_ID` / `GITHUB_APP_SLUG` / `GITHUB_APP_PRIVATE_KEY` | 稼働ソースの GitHub（GitHub App） |
 | `SLACK_CLIENT_ID` / `SLACK_CLIENT_SECRET` | 稼働ソースの Slack を OAuth で繋ぐ（無くても手動トークンで繋げる） |
 | `JIRA_CLIENT_ID` / `JIRA_CLIENT_SECRET` | 稼働ソースの Jira Cloud を OAuth で繋ぐ（無くても API トークンで繋げる） |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | 稼働ソースの Google ドライブ |
-| `STRIPE_SECRET_KEY` / `STRIPE_PRICE_ID` / `STRIPE_WEBHOOK_SECRET` | 課金するときだけ |
 | `ADMIN_GITHUB_LOGINS` | `/admin` を開ける人（GitHub の login かメールアドレス、カンマ区切り） |
 | `MATTERMOST_WEBHOOK_URL` | エラー・登録などの通知先（任意） |
 | `DATABASE_PATH` | 既定 `./data/worklog.db`（イメージでは `/usr/src/app/data/worklog.db`） |
@@ -69,8 +68,9 @@ docker run -d --name worklog -p 3000:3000 \
 
 Backlog・Redmine・OpenProject・Plane・GitLab は、利用者が画面で API キーやトークンを入れて繋ぐ。
 
-利用規約・プライバシーポリシー（`src/routes/terms`・`src/routes/privacy`）の本文は運営していたころのもの。
-人に使わせるなら [`src/lib/legal.ts`](src/lib/legal.ts) と合わせて自分の内容に直す。
+利用規約・プライバシーポリシー（`src/routes/terms`・`src/routes/privacy`）は雛形で、画面にもそう出る。
+人に使わせるなら [`src/lib/legal.ts`](src/lib/legal.ts) と合わせて自分の運用に合わせて書き換える。
+課金の仕組みは持っていない（ホスト版の Stripe 連携は外した）。
 
 ## 開発環境
 
@@ -92,7 +92,7 @@ Backlog・Redmine・OpenProject・Plane・GitLab は、利用者が画面で API
 型チェックは TypeScript 7（ネイティブ版）を使う。`svelte-check` の要件で
 TS 6 と併存させる形になっているので、`typescript` と `@typescript/native` の**両方**が必要。
 
-テストは E2E が主軸（[e2e/](e2e/)）。各ソースと Stripe を
+テストは E2E が主軸（[e2e/](e2e/)）。各ソースを
 スタブサーバーに向けて、実サーバー越しに通す。**外部サービスへの通信は一切発生しない**ので
 CI でそのまま回る（`SLACK_API_BASE` 等の上書きと、dev ビルドでしか開かない `/auth/e2e`）。
 

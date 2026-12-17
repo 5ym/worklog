@@ -62,19 +62,6 @@ services:
       # 未設定の場合、開発時のみ固定キーにフォールバックする(本番では必須)
       ENCRYPTION_KEY: ''
 
-      # --- Stripe (Pro プランの課金。課金しないなら空のままでよい) ---
-      # ダッシュボードで月額の商品と価格を作り、その価格 ID を入れる
-      STRIPE_SECRET_KEY: ''
-      STRIPE_PRICE_ID: ''
-      # webhook エンドポイント: <公開URL>/billing/webhook
-      # 送信するイベント:
-      #   checkout.session.completed
-      #   customer.subscription.created
-      #   customer.subscription.updated
-      #   customer.subscription.deleted
-      # ローカルでは: stripe listen --forward-to localhost:3000/billing/webhook
-      STRIPE_WEBHOOK_SECRET: ''
-
       # --- エラー通知 (Mattermost) ---
       # 管理 → 連携 → 新規追加 → Incoming WebHook で作成し、Webhook URL を入れる。
       # 未設定なら通知しない（ログには従来どおり出る）。
@@ -89,12 +76,12 @@ services:
       DATABASE_PATH: './data/worklog.db'
 
       # --- プラン制限 ---
-      # 既定 (未設定) は運営時の Free / Pro の制限が効く。課金 (Stripe) を使わずに
-      # 自分たちで使うなら 'false' にして、全員に全期間・全ソースを開ける。
-      ENFORCE_PLAN_LIMITS: 'false'
+      # 既定 (未設定) は制限なしで、全員が全期間・全ソースを使える。
+      # 'true' にすると Free は「今月と先月・連携1つまで」になり、Pro は scripts/set-plan.ts で付ける。
+      # ENFORCE_PLAN_LIMITS: 'true'
 
       # --- 公開URL ---
-      # OAuth と Stripe のリダイレクト URL は、来たリクエストの Host とスキームから組む。
+      # OAuth のリダイレクト URL は、来たリクエストの Host とスキームから組む。
       # (ORIGIN は adapter-bun には無い。開発サーバ(vite dev)はもともと読まない)
       # 組んだもの (adapter-bun) をリバースプロキシ配下で動かし、前段が Host を書き換える・
       # 平文で受けるときだけ下記を設定する
@@ -110,7 +97,6 @@ services:
       # BACKLOG_API_BASE: ''
       # JIRA_AUTH_BASE: ''
       # JIRA_CLOUD_API_BASE: ''
-      # STRIPE_API_BASE: ''
       # E2E 用のログイン経路を開く鍵。dev ビルドでしか読まれない。
       # E2E_LOGIN_SECRET=
 
