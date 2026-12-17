@@ -1,0 +1,12 @@
+services:
+  worklog:
+    build:
+      target: base
+    volumes:
+      - .:/usr/src/app
+    command: dev
+    # 秘密・ローカル設定は compose.override.yml に置く(gitignore 済み)。
+    # 雛形は compose.override.yml.example。
+    # GitHub OAuth App の callback は http://localhost:3000/auth/github/callback
+    ports:
+      - '3000:3000'

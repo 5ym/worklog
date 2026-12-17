@@ -1,0 +1,122 @@
+# ローカル開発の設定の雛形。`cp compose.override.yml.example compose.override.yml` して
+# 値を埋める。compose.override.yml は gitignore 済みで、docker compose が自動でマージする。
+# 本番で動かすときも、同じ名前の環境変数を渡せばよい（README の「自分で動かす」）。
+services:
+  worklog:
+    environment:
+      # --- GitHub OAuth (ログイン専用) ---
+      # https://github.com/settings/developers → New OAuth App
+      #   Homepage URL:               http://localhost:3000
+      #   Authorization callback URL: http://localhost:3000/auth/github/callback
+      # 要求するスコープは read:user と user:email だけ。リポジトリのデータは読まない。
+      # (GitHub を稼働ソースとして繋ぐのは下の GitHub App が担当する別ステップ)
+      GITHUB_CLIENT_ID: ''
+      GITHUB_CLIENT_SECRET: ''
+
+      # --- Slack OAuth 配布（連携画面の「Slack に接続する」ボタン） ---
+      # Slack アプリ（Public Distribution 有効）の Basic Information から。
+      # 未設定なら手動トークン方式だけが表示される。docs/self-hosting.md 参照。
+      SLACK_CLIENT_ID: ''
+      SLACK_CLIENT_SECRET: ''
+
+      # --- GitHub App (稼働ソースとしての GitHub 連携) ---
+      # 上の OAuth App とは別のアプリを作る。https://github.com/settings/apps → New GitHub App
+      #   Homepage URL:  <公開URL>
+      #   Callback URL:  <公開URL>/connect/github/callback
+      #   Setup URL:     <公開URL>/connect/github/callback   ← 「Redirect on update」も ON にする
+      #   Webhook:       Active のチェックを外す（使わない）
+      #   Permissions:   Repository → Contents: Read-only / Metadata: Read-only の2つだけ
+      #   Where installed: Any account（本人以外の org にも入れられるようにする）
+      # GITHUB_APP_SLUG は App の URL 末尾（https://github.com/apps/<ここ>）。
+      # GITHUB_APP_PRIVATE_KEY は「Generate a private key」で落とした .pem の中身をそのまま。
+      #   改行を含むので .env では \n に置換して1行で書いてもよい（コード側で復元する）。
+      GITHUB_APP_ID: ''
+      GITHUB_APP_SLUG: ''
+      GITHUB_APP_PRIVATE_KEY: ''
+
+      # --- Jira OAuth 2.0 (3LO) ---
+      # https://developer.atlassian.com/console/myapps/ → Create → OAuth 2.0 integration
+      #   Permissions:  Jira API を追加し、read:jira-work と read:jira-user を許可する
+      #   Authorization → Callback URL: <公開URL>/connect/jira/callback
+      #   Distribution: Sharing を有効にする（他のユーザーが認可できるようにするため。審査は不要）
+      # アプリの登録は1回だけで、どの Jira Cloud サイトのユーザーでも認可できる。
+      # 未設定でも API トークン方式の連携は使える（Data Center / Server はそちらのみ）。
+      JIRA_CLIENT_ID: ''
+      JIRA_CLIENT_SECRET: ''
+
+      # Google（Google ドライブ連携）。**審査を通していないテストモードで運用する。**
+      # ドライブ系は制限付きスコープで、本番公開には年次の有料監査（CASA）が要る。
+      # テストモードの制約: リフレッシュトークンが7日で失効 / テストユーザーの登録が必要（最大100）
+      # 未設定なら連携画面に「準備中」と出る。
+      GOOGLE_CLIENT_ID: ''
+      GOOGLE_CLIENT_SECRET: ''
+
+      # Google ログイン。**ドライブ連携とは別の Cloud プロジェクトで作ること。**
+      # ドライブ側は未審査の制限付きスコープを使っているので、止められたときに
+      # ログインまで巻き添えで死なないよう分ける。要求するのは openid/email/profile だけ。
+      GOOGLE_LOGIN_CLIENT_ID: ''
+      GOOGLE_LOGIN_SECRET: ''
+
+      # --- トークン暗号化キー ---
+      # 32バイトを base64 で。生成: openssl rand -base64 32
+      # 未設定の場合、開発時のみ固定キーにフォールバックする(本番では必須)
+      ENCRYPTION_KEY: ''
+
+      # --- Stripe (Pro プランの課金。課金しないなら空のままでよい) ---
+      # ダッシュボードで月額の商品と価格を作り、その価格 ID を入れる
+      STRIPE_SECRET_KEY: ''
+      STRIPE_PRICE_ID: ''
+      # webhook エンドポイント: <公開URL>/billing/webhook
+      # 送信するイベント:
+      #   checkout.session.completed
+      #   customer.subscription.created
+      #   customer.subscription.updated
+      #   customer.subscription.deleted
+      # ローカルでは: stripe listen --forward-to localhost:3000/billing/webhook
+      STRIPE_WEBHOOK_SECRET: ''
+
+      # --- エラー通知 (Mattermost) ---
+      # 管理 → 連携 → 新規追加 → Incoming WebHook で作成し、Webhook URL を入れる。
+      # 未設定なら通知しない（ログには従来どおり出る）。
+      # 送信前に資格情報は伏せるが、そもそも通知先は限られた人しか見ない部屋にすること。
+      # 到達率のダイジェストを送る時刻とタイムゾーン（既定 9 / Asia/Tokyo）
+      # DIGEST_HOUR: '9'
+      # DIGEST_TZ: 'Asia/Tokyo'
+      MATTERMOST_WEBHOOK_URL: ''
+
+      # --- SQLite ---
+      # 省略時は ./data/worklog.db
+      DATABASE_PATH: './data/worklog.db'
+
+      # --- プラン制限 ---
+      # 既定 (未設定) は運営時の Free / Pro の制限が効く。課金 (Stripe) を使わずに
+      # 自分たちで使うなら 'false' にして、全員に全期間・全ソースを開ける。
+      ENFORCE_PLAN_LIMITS: 'false'
+
+      # --- 公開URL ---
+      # OAuth と Stripe のリダイレクト URL は、来たリクエストの Host とスキームから組む。
+      # (ORIGIN は adapter-bun には無い。開発サーバ(vite dev)はもともと読まない)
+      # 組んだもの (adapter-bun) をリバースプロキシ配下で動かし、前段が Host を書き換える・
+      # 平文で受けるときだけ下記を設定する
+      # ADDRESS_HEADER: 'x-forwarded-for'
+      # PROTOCOL_HEADER: 'x-forwarded-proto'
+      # HOST_HEADER: 'x-forwarded-host'
+      # PORT: '3000'
+
+      # --- テスト専用（本番では設定しない） ---
+      # E2E がスタブサーバーへ向けるための上書き。未設定なら本物の API を叩く。
+      # SLACK_API_BASE: ''
+      # GITHUB_API_BASE: ''
+      # BACKLOG_API_BASE: ''
+      # JIRA_AUTH_BASE: ''
+      # JIRA_CLOUD_API_BASE: ''
+      # STRIPE_API_BASE: ''
+      # E2E 用のログイン経路を開く鍵。dev ビルドでしか読まれない。
+      # E2E_LOGIN_SECRET=
+
+      # --- 管理画面 ---
+      # 管理画面に入れる識別子（カンマ区切り）。GitHub の login とメールアドレスの両方を受け付ける。
+      # 空なら誰も入れない。
+      # org のメンバーシップ照会にしていない理由は docs/decisions/0003 を参照
+      # （read:org が必要になり、全ユーザーの同意画面に権限が増えてしまう）。
+      # ADMIN_GITHUB_LOGINS: 'your-github-login'

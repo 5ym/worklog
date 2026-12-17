@@ -1,0 +1,37 @@
+{
+	"name": "worklog",
+	"private": true,
+	"version": "0.1.0",
+	"type": "module",
+	"scripts": {
+		"preinstall": "test \"$PWD\" = /usr/src/app || { printf '\\nERROR: ローカルで install しないでください (bun のバージョン差で事故ります)。\\n       ./s.sh i でコンテナ内から実行してください。\\n       どうしても必要なら --ignore-scripts を付けてください。\\n\\n' >&2; exit 1; }",
+		"dev": "vite dev",
+		"build": "bun --bun vite build",
+		"preview": "vite preview",
+		"start": "bun ./build",
+		"test": "bun test src",
+		"test:e2e": "bun test e2e",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --tsgo",
+		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --tsgo --watch"
+	},
+	"devDependencies": {
+		"@sveltejs/adapter-bun": "^1.0.3",
+		"@sveltejs/kit": "^3.5.3",
+		"@sveltejs/vite-plugin-svelte": "^7.3.3",
+		"@sveti/blades": "^3.1.4",
+		"@types/bun": "^1.4.5",
+		"@types/node": "^26.6.12",
+		"@typescript/native": "npm:typescript@^7.0.2",
+		"svelte": "^5.61.1",
+		"svelte-check": "^4.8.1",
+		"typescript": "~6.0.3",
+		"vite": "^8.4.4"
+	},
+	"description": "API ログから稼働表の下書きを生成する",
+	"dependencies": {
+		"stripe": "^23.3.0"
+	},
+	"imports": {
+		"#lib/*": "./src/lib/*"
+	}
+}

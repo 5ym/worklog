@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-26.04
+    # 開発と同じ oven/bun のコンテナで回す。package.json の preinstall は /usr/src/app 以外での
+    # install を止める (bun の版違いの事故よけ) ので、チェックアウトしたものをそこへ写して回す
+    container: oven/bun:1.4.5-slim
+    steps:
+      - uses: actions/checkout@v7
+      - name: Copy to /usr/src/app
+        run: mkdir -p /usr/src/app && cp -a . /usr/src/app
+      - name: Install
+        working-directory: /usr/src/app
+        run: bun i --frozen-lockfile
+      - name: Unit tests
+        working-directory: /usr/src/app
+        run: bun run test
+      - name: E2E tests
+        working-directory: /usr/src/app
+        run: bun run test:e2e
+      - name: Typecheck
+        working-directory: /usr/src/app
+        run: bun run check
+
+  build:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build --pull .
