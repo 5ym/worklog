@@ -91,6 +91,8 @@ Backlog・Redmine・OpenProject・Plane・GitLab は、利用者が画面で API
 
 型チェックは TypeScript 7（ネイティブ版）を使う。`svelte-check` の要件で
 TS 6 と併存させる形になっているので、`typescript` と `@typescript/native` の**両方**が必要。
+`.svelte` は `@sveltejs/ts-content-mapper`（tsconfig の `contentMappers`）で読ませる。これは本物の Node で
+動くので、開発用のコンテナ（Dockerfile の `base` 段）と CI には Node を入れてある。
 
 テストは E2E が主軸（[e2e/](e2e/)）。各ソースを
 スタブサーバーに向けて、実サーバー越しに通す。**外部サービスへの通信は一切発生しない**ので

@@ -17,6 +17,7 @@
 	"devDependencies": {
 		"@sveltejs/adapter-bun": "^1.0.3",
 		"@sveltejs/kit": "^3.5.3",
+		"@sveltejs/ts-content-mapper": "^0.2.1",
 		"@sveltejs/vite-plugin-svelte": "^7.3.3",
 		"@sveti/blades": "^3.1.4",
 		"@types/bun": "^1.4.5",
