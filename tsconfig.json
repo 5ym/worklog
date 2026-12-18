@@ -4,7 +4,7 @@
 		"rewriteRelativeImportExtensions": true,
 		"sourceMap": true,
 		"strict": true,
-		// #lib は package.json の imports で解決されるが、svelte-check --tsgo はそこから
+		// #lib は package.json の imports で解決されるが、svelte-check (TypeScript 7) はそこから
 		// .svelte を辿れず、コンポーネントの props が検査されなくなる (誤った prop も通る)。
 		// 型の上だけ同じ行き先を paths でも示しておく
 		"paths": {
