@@ -2,13 +2,19 @@ import adapter from '@sveltejs/adapter-bun';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
 	plugins: [
 		sveltekit({
 			compilerOptions: {
 				// Force runes mode for the project, except for libraries. Can be removed in svelte 6.
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
+			},
+
+			// コンパイラの警告 (a11y など) でビルドを落とす。dev では出すだけ
+			onwarn(warning, handler) {
+				handler(warning);
+				if (command === 'build') process.exitCode = 1;
 			},
 
 			// Bun.serve は既定で、10秒（時計の刻みが粗いので実際は12秒前後）何も送らない接続を切る。
@@ -51,4 +57,4 @@ export default defineConfig({
 			external: ['bun:sqlite']
 		}
 	}
-});
+}));
