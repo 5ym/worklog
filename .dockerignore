@@ -33,3 +33,5 @@ yarn-error.log*
 /deploy/
 /docs/
 /s.sh
+# 型検査は CI と開発用のコンテナで回す。配信用に写す scripts/ には要らない
+/scripts/typecheck.ts
