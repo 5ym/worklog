@@ -17,11 +17,12 @@
 	"devDependencies": {
 		"@sveltejs/adapter-bun": "^1.0.3",
 		"@sveltejs/kit": "^3.5.3",
+		"@sveltejs/ts-content-mapper": "^0.2.1",
 		"@sveltejs/vite-plugin-svelte": "^7.3.3",
 		"@sveti/blades": "^3.1.4",
 		"@types/bun": "^1.4.5",
 		"@types/node": "^26.6.12",
-		"@typescript/native": "npm:typescript@^7.0.2",
+		"@typescript/native": "npm:typescript@^7.1.2",
 		"svelte": "^5.61.1",
 		"svelte-check": "^4.8.1",
 		"typescript": "~6.0.3",

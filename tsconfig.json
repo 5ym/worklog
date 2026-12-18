@@ -11,6 +11,8 @@
 			"#lib/*": ["./src/lib/*"]
 		}
 	},
+	// TypeScript 7 (svelte-check --tsgo) が .svelte を読むための変換
+	"contentMappers": [{ "package": "@sveltejs/ts-content-mapper" }],
 	// 2 までの自動生成 (.svelte-kit/tsconfig.json) と同じ範囲を見る
 	"include": ["src", "vite.config.ts"]
 }

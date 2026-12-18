@@ -28,6 +28,13 @@ jobs:
       - name: E2E tests
         working-directory: /usr/src/app
         run: bun run test:e2e
+      # 型検査の .svelte の変換 (@sveltejs/ts-content-mapper) は本物の Node で動く (bun の node シムでは落ちる)。
+      # Dockerfile の base 段と同じ版。Node のバイナリは libatomic1 を要る
+      - name: Install libatomic1
+        run: apt-get update && apt-get install -y --no-install-recommends libatomic1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.1
       - name: Typecheck
         working-directory: /usr/src/app
         run: bun run check

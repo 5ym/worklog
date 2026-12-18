@@ -1,6 +1,10 @@
 FROM oven/bun:1.4.5-slim AS base
 WORKDIR /usr/src/app
 EXPOSE 3000
+# 型検査 (svelte-check --tsgo) の .svelte の変換 (@sveltejs/ts-content-mapper) は本物の Node で動く。
+# bun の node シムでは落ちるので、開発用のこの段にだけ Node を入れる (配信用には入らない)
+COPY --from=node:26.15.1-trixie-slim /usr/local/bin/node /usr/local/bin/node
+RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 && rm -rf /var/lib/apt/lists/*
 
 # 組む段はビルドするマシンの CPU で動かす。出てくるのは JS だけで CPU に依存しないので、
 # arm64 のイメージを作るときもエミュレーションで bun i や vite build を回さずに済む
