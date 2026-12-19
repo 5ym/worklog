@@ -44,3 +44,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: docker build --pull .
+
+  # .NET 版のサーバ (dotnet/)。整形・ビルド (警告はエラー)・MSTest・Native AOT の publish (トリムと AOT の警告もエラー)
+  dotnet:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: dotnet/global.json
+      - run: dotnet restore dotnet/Worklog.slnx
+      - run: dotnet format dotnet/Worklog.slnx --verify-no-changes --no-restore
+      - run: dotnet build dotnet/Worklog.slnx --no-restore
+      - run: dotnet run --project dotnet/tests/Worklog.Tests --no-build
+      - run: dotnet publish dotnet/src/Worklog/Worklog.csproj -c Release -r linux-x64 -o /tmp/worklog
