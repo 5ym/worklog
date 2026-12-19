@@ -22,7 +22,10 @@ export default defineConfig(({ command }) => ({
 			adapter: adapter({
 				serverOptions: { idleTimeout: 120 },
 				buildOptions: {
-					compile: { trim: true, ...(process.env.BUN_TARGET && { target: process.env.BUN_TARGET }) }
+					compile: {
+						trim: true,
+						...(process.env.BUN_TARGET && { target: process.env.BUN_TARGET as Bun.Build.CompileTarget })
+					}
 				}
 			}),
 			// E2E は vite dev を何本も立てるので、生成物 (dev の環境変数を含む) の置き場をアプリごとに分ける
