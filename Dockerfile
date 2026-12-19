@@ -1,7 +1,7 @@
 FROM oven/bun:1.5.0-slim AS base
 WORKDIR /usr/src/app
 EXPOSE 3000
-# 型検査 (scripts/typecheck.ts) の .svelte の変換 (@sveltejs/ts-content-mapper) は本物の Node で動く。
+# 型検査 (bun check) の .svelte の変換 (@sveltejs/ts-content-mapper) は本物の Node で動く。
 # bun の node シムでは落ちるので、開発用のこの段にだけ Node を入れる (配信用には入らない)
 COPY --from=node:26.15.1-trixie-slim /usr/local/bin/node /usr/local/bin/node
 RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 && rm -rf /var/lib/apt/lists/*
