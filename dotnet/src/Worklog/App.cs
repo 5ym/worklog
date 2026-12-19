@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Worklog.Data;
 using Worklog.Server;
+using Worklog.Server.Pages;
+using Worklog.Sources;
 
 namespace Worklog;
 
@@ -65,6 +67,23 @@ public static partial class App
         builder.Services.AddSingleton<JiraOAuth>();
         builder.Services.AddSingleton<SlackOAuth>();
         builder.Services.AddSingleton<GithubApp>();
+        builder.Services.AddSingleton<SlackSource>();
+        builder.Services.AddSingleton<GithubSource>();
+        builder.Services.AddSingleton<GitlabSource>();
+        builder.Services.AddSingleton<BacklogSource>();
+        builder.Services.AddSingleton<JiraSource>();
+        builder.Services.AddSingleton<OpenProjectSource>();
+        builder.Services.AddSingleton<RedmineSource>();
+        builder.Services.AddSingleton<PlaneFetcher>();
+        builder.Services.AddSingleton<PlaneSource>();
+        builder.Services.AddSingleton<GoogleSource>();
+        builder.Services.AddSingleton<Connections>();
+        builder.Services.AddSingleton<Reports>();
+        builder.Services.AddSingleton<ConnectPage>();
+        builder.Services.AddSingleton<ReportPage>();
+        builder.Services.AddSingleton<NippouPage>();
+        builder.Services.AddSingleton<HomePage>();
+        builder.Services.AddSingleton<KadouhyouPage>();
         configure?.Invoke(builder);
 
         var app = builder.Build();
@@ -73,6 +92,7 @@ public static partial class App
         app.Use(hooks.Invoke);
         MapHealth(app);
         app.MapServerEndpoints();
+        app.MapSourceEndpoints();
         app.Lifetime.ApplicationStarted.Register(() => LogListening(app));
         return app;
     }
