@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Worklog.Data;
+using Worklog.Server;
 
 namespace Worklog;
 
@@ -44,11 +45,34 @@ public static partial class App
             AutomaticDecompression = System.Net.DecompressionMethods.All,
         })
         { Timeout = Timeout.InfiniteTimeSpan });
+        builder.Services.AddSingleton<Notify>();
+        builder.Services.AddSingleton<Auth>();
+        builder.Services.AddSingleton<Account>();
+        builder.Services.AddSingleton<Credentials>();
+        builder.Services.AddSingleton<UserSettings>();
+        builder.Services.AddSingleton<WorkRulesStore>();
+        builder.Services.AddSingleton<ApiKeys>();
+        builder.Services.AddSingleton<Entitlements>();
+        builder.Services.AddSingleton<FunnelEvents>();
+        builder.Services.AddSingleton<Feedback>();
+        builder.Services.AddSingleton<ReportLog>();
+        builder.Services.AddSingleton<Admin>();
+        builder.Services.AddSingleton<DigestSender>();
+        builder.Services.AddSingleton<Hooks>();
+        builder.Services.AddSingleton<GithubOAuth>();
+        builder.Services.AddSingleton<GoogleLogin>();
+        builder.Services.AddSingleton<GoogleOAuth>();
+        builder.Services.AddSingleton<JiraOAuth>();
+        builder.Services.AddSingleton<SlackOAuth>();
+        builder.Services.AddSingleton<GithubApp>();
         configure?.Invoke(builder);
 
         var app = builder.Build();
         app.Use(SecurityHeaders);
+        var hooks = app.Services.GetRequiredService<Hooks>();
+        app.Use(hooks.Invoke);
         MapHealth(app);
+        app.MapServerEndpoints();
         app.Lifetime.ApplicationStarted.Register(() => LogListening(app));
         return app;
     }
