@@ -89,7 +89,7 @@ Backlog・Redmine・OpenProject・Plane・GitLab は、利用者が画面で API
 `./s.sh i` が `compose.override.yml.example` から `compose.override.yml`（gitignore 済み）を作る。値を埋めてから起動する。
 `http://localhost:3000` で開く。GitHub OAuth App の callback は `http://localhost:3000/auth/github/callback`。
 
-型チェックは TypeScript 7（ネイティブ版、`@typescript/native`）の tsc で回す（`scripts/typecheck.ts`）。
+型チェックは Bun の `bun check`（TypeScript 7 の移植）で回す（`bun run check`）。
 `svelte-kit sync` と `vite build` は TS 7 だけだと Bun の不具合（oven-sh/bun#39747）で落ちるので、`typescript`（6）も残す。
 `.svelte` は `@sveltejs/ts-content-mapper`（tsconfig の `contentMappers`）で読ませる。これは本物の Node で
 動くので、開発用のコンテナ（Dockerfile の `base` 段）と CI には Node を入れてある。
