@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <!-- Native AOT で publish する (イメージは runtime-deps の chiseled)。ビルドでも AOT とトリムの解析が効き、警告は TreatWarningsAsErrors で落ちる -->
+    <PublishAot>true</PublishAot>
+    <!-- 1 プロセスの小さなサーバなので、コアごとにヒープを持つ Server GC でなく Workstation GC にしてメモリを少なく保つ -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+  </PropertyGroup>
+  <!-- E2E (e2e/) 用のビルドだけテストのログインと故障注入の道を開く (`-p:E2E=true`)。配る実行ファイルには入らない -->
+  <PropertyGroup Condition="'$(E2E)' == 'true'">
+    <DefineConstants>$(DefineConstants);E2E</DefineConstants>
+  </PropertyGroup>
+  <!--
+    AOT の実行ファイルを小さくする (dotnet publish のときだけ。koukan・yosegaki と同じ)。
+    スタックトレースのフレームはアドレスだけになる。EventSource・Meter・デバッガ・HTTP の trace の伝播は使わない
+  -->
+  <PropertyGroup Condition="'$(_IsPublishing)' == 'true'">
+    <OptimizationPreference>Size</OptimizationPreference>
+    <StackTraceSupport>false</StackTraceSupport>
+    <EventSourceSupport>false</EventSourceSupport>
+    <MetricsSupport>false</MetricsSupport>
+    <DebuggerSupport>false</DebuggerSupport>
+    <HttpActivityPropagationSupport>false</HttpActivityPropagationSupport>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
+    <PackageReference Include="RazorSlices" Version="0.12.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Worklog.Tests" />
+  </ItemGroup>
+</Project>

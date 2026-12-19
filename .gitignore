@@ -31,3 +31,7 @@ vite.config.ts.timestamp-*
 
 # compose の構成を各自で上書きしたい場合に使う(compose が自動で読み込む)
 compose.override.yml
+
+# .NET (dotnet/)
+bin/
+obj/
