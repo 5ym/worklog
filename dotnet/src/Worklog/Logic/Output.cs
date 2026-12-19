@@ -84,7 +84,7 @@ public static partial class Output
     /// <summary>1 日分の業務内容。1 件 1 行の箇条書き (Excel のセルにも使う)</summary>
     public static string NotesPlain(DaySummary s)
     {
-        var names = s.Notes.Select(n => ControlChars().Replace(WithSource(n), " ").Trim()).Where(n => n.Length > 0).ToList();
+        var names = s.Notes.Select(n => JsText.Trim(ControlChars().Replace(WithSource(n), " "))).Where(n => n.Length > 0).ToList();
         if (s.NotesOmitted > 0) names.Add($"ほか{s.NotesOmitted}件");
         return string.Join("\n", names.Select(n => $"・{n}"));
     }

@@ -113,7 +113,7 @@ public static partial class App
     /// <summary>死活 (liveness / readiness)。DB に触れるところまで確かめる。マイグレーションが終わるまでは 503</summary>
     static void MapHealth(WebApplication app)
     {
-        app.MapGet("/healthz", (Db db, ILoggerFactory logs) =>
+        app.MapMethods("/healthz", ["GET", "HEAD"], (Db db, ILoggerFactory logs) =>
         {
             try
             {
@@ -129,5 +129,6 @@ public static partial class App
                 return Results.Text("database unavailable", "text/plain; charset=utf-8", statusCode: 503);
             }
         });
+        Server.Endpoints.MethodNotAllowed(app, "/healthz", "GET");
     }
 }

@@ -9,7 +9,7 @@ public static partial class Normalize
     /// <summary>"example" / "example.backlog.com" / "https://example.backlog.jp/" をホスト名にする</summary>
     public static string BacklogSpace(string raw)
     {
-        var space = TrailingSlashes().Replace(Scheme().Replace(raw.Trim(), "", 1), "");
+        var space = TrailingSlashes().Replace(Scheme().Replace(JsText.Trim(raw), "", 1), "");
         if (space.Length == 0) return "";
         return space.Contains('.', StringComparison.Ordinal) ? space : $"{space}.backlog.com";
     }
@@ -17,13 +17,13 @@ public static partial class Normalize
     /// <summary>末尾の / を落とし、スキームが無ければ https:// を補う</summary>
     public static string BaseUrl(string raw)
     {
-        var trimmed = TrailingSlashes().Replace(raw.Trim(), "");
+        var trimmed = TrailingSlashes().Replace(JsText.Trim(raw), "");
         if (trimmed.Length == 0) return "";
         return Scheme().IsMatch(trimmed) ? trimmed : $"https://{trimmed}";
     }
 
     /// <summary>カンマ区切りを配列に。空の要素は落とす</summary>
-    public static List<string> SplitList(string raw) => [.. raw.Split(',').Select(s => s.Trim()).Where(s => s.Length > 0)];
+    public static List<string> SplitList(string raw) => [.. raw.Split(',').Select(s => JsText.Trim(s)).Where(s => s.Length > 0)];
 
     /// <summary>Plane の画面のパスで、ワークスペースの slug ではない先頭</summary>
     static readonly HashSet<string> PlaneNonWorkspacePaths = new(["api", "god-mode", "profile", "accounts", "invitations"], StringComparer.Ordinal);
@@ -35,9 +35,9 @@ public static partial class Normalize
     public static (string BaseUrl, string Workspace) PlaneInput(string rawUrl, string rawWorkspace)
     {
         var b = BaseUrl(rawUrl);
-        var workspace = EdgeSlashes().Replace(rawWorkspace.Trim(), "").ToLowerInvariant();
+        var workspace = EdgeSlashes().Replace(JsText.Trim(rawWorkspace), "").ToLowerInvariant();
         if (b.Length == 0) return ("", workspace);
-        if (!Uri.TryCreate(b, UriKind.Absolute, out var url) || url.Scheme is not ("http" or "https") || url.Host.Length == 0 || b.Contains(' ', StringComparison.Ordinal))
+        if (!Uri.TryCreate(b, UriKind.Absolute, out var url) || url.Scheme is not ("http" or "https") || url.Host.Length == 0 || url.Authority.Contains(' ', StringComparison.Ordinal))
             return ("", workspace);
 
         var first = url.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
@@ -45,7 +45,8 @@ public static partial class Normalize
             // 壊れたパーセントエンコードは生のまま (slug の誤りとして画面に出る)
             workspace = (DecodeUriComponent(first) ?? first).ToLowerInvariant();
 
-        var host = url.Host == "app.plane.so" ? "api.plane.so" : url.Host;
+        // origin は国際化ドメインを punycode で書く (WHATWG URL と同じ)
+        var host = url.IdnHost == "app.plane.so" ? "api.plane.so" : url.IdnHost;
         var origin = url.IsDefaultPort ? $"{url.Scheme}://{host}" : $"{url.Scheme}://{host}:{url.Port}";
         return (origin, workspace);
     }

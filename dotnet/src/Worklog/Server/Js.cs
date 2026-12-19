@@ -10,7 +10,7 @@ public static partial class JsNumber
     public static double Parse(string? s)
     {
         if (s is null) return 0;
-        var t = s.Trim();
+        var t = Logic.JsText.Trim(s);
         if (t.Length == 0) return 0;
         switch (t)
         {
@@ -65,7 +65,7 @@ public static class Js
             if (c == ' ' && spaceAsPlus) { sb.Append('+'); continue; }
             int cp;
             if (char.IsHighSurrogate(c) && i + 1 < s.Length && char.IsLowSurrogate(s[i + 1])) cp = char.ConvertToUtf32(c, s[++i]);
-            else if (char.IsSurrogate(c)) cp = 0xFFFD; // 対の無いサロゲート (URLSearchParams は U+FFFD にする)
+            else if (char.IsSurrogate(c)) cp = 0xFFFD; // 対の無いサロゲート: URLSearchParams は U+FFFD にする。encodeURIComponent は URIError だが、渡すのは自前で作った値だけなので同じ扱いにしている
             else cp = c;
             var n = new Rune(cp).EncodeToUtf8(buf);
             for (var j = 0; j < n; j++) sb.Append(CultureInfo.InvariantCulture, $"%{buf[j]:X2}");

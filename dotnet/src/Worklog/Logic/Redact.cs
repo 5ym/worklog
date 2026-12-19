@@ -37,10 +37,10 @@ public static partial class Redact
     }
 
     // URL のクエリに乗る資格情報 (Backlog の apiKey など)
-    [GeneratedRegex("""([?&](?:apiKey|api_key|token|key|secret|access_token)=)[^&\s"']+""", RegexOptions.IgnoreCase | RegexOptions.ECMAScript)]
+    [GeneratedRegex("""([?&](?:apiKey|api_key|token|key|secret|access_token)=)[^&\t\n\v\f\r \u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF"']+""", RegexOptions.IgnoreCase | RegexOptions.ECMAScript)]
     private static partial Regex QueryCredential();
 
-    [GeneratedRegex(@"(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+", RegexOptions.ECMAScript)]
+    [GeneratedRegex(@"(Bearer|Basic)[\t\n\v\f\r \u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]+[A-Za-z0-9._~+/=-]+", RegexOptions.ECMAScript)]
     private static partial Regex AuthHeader();
 
     [GeneratedRegex("xox[baprs]-[A-Za-z0-9-]+", RegexOptions.ECMAScript)]

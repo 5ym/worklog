@@ -41,7 +41,7 @@ public sealed partial class UserSettings(Db db)
     /// <summary>不正なタイムゾーンは既定へ</summary>
     public static string SanitizeTimeZone(string? raw, string fallback)
     {
-        var tz = raw?.Trim() ?? "";
+        var tz = raw is null ? "" : Logic.JsText.Trim(raw);
         return tz.Length > 0 && Dates.IsValidTimeZone(tz) ? tz : fallback;
     }
 

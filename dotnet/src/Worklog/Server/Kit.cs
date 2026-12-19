@@ -3,6 +3,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace Worklog.Server;
 
@@ -56,7 +57,7 @@ public sealed record CookieOptions
 /// <summary>
 /// SvelteKit の周り (hooks.server.ts・respond) の振る舞い: 公開 URL の決め方、Cookie、CSRF、エラーとリダイレクトの返し方
 /// </summary>
-public static class Kit
+public static partial class Kit
 {
     const string OriginKey = "worklog.origin";
 
@@ -122,18 +123,6 @@ public static class Kit
     /// <summary>公開 URL が https か (url.protocol === 'https:')</summary>
     public static bool IsHttps(this HttpContext http) => http.Origin().StartsWith("https:", StringComparison.Ordinal);
 
-    /// <summary>利用者のアドレス (ADDRESS_HEADER があればその値の先頭、無ければ接続元)</summary>
-    public static string? ClientAddress(this HttpContext http)
-    {
-        var s = http.RequestServices.GetRequiredService<Settings>();
-        if (s.AddressHeader is { } ah)
-        {
-            var v = FirstValue(http.Request.Headers[ah]);
-            return v?.Split(',')[0].Trim();
-        }
-        return http.Connection.RemoteIpAddress?.ToString();
-    }
-
     static string? FirstValue(Microsoft.Extensions.Primitives.StringValues v) => v.Count > 0 && !string.IsNullOrEmpty(v[0]) ? v[0] : null;
 
     /// <summary>
@@ -196,34 +185,38 @@ public static class Kit
         return http.Request.Headers.Origin.ToString() != http.Origin();
     }
 
-    /// <summary>Accept から JSON か HTML かを選ぶ (SvelteKit の negotiate。同点なら JSON)</summary>
+    /// <summary>Accept から JSON か HTML かを選ぶ (SvelteKit の negotiate をそのまま写したもの。同じ順位なら JSON)</summary>
     public static bool WantsJson(HttpRequest req)
     {
         var accept = req.Headers.Accept.ToString();
         // SvelteKit の handle_fatal_error と同じく、無ければ HTML
         if (accept.Length == 0) accept = "text/html";
-        var parts = accept.Split(',').Select((raw, i) =>
+        var parts = new List<(string Type, string Subtype, double Q, int I)>();
+        var i = 0;
+        foreach (var part in accept.Split(','))
         {
-            var segs = raw.Split(';');
-            var type = segs[0].Trim();
-            var q = 1.0;
-            foreach (var p in segs.Skip(1))
+            var m = AcceptPart().Match(part);
+            if (m.Success)
             {
-                var kv = p.Trim();
-                if (kv.StartsWith("q=", StringComparison.Ordinal) && double.TryParse(kv[2..], NumberStyles.Float, CultureInfo.InvariantCulture, out var qq)) q = qq;
+                var q = m.Groups[3].Success ? JsNumber.Parse(m.Groups[3].Value) : 1;
+                parts.Add((m.Groups[1].Value, m.Groups[2].Value, q, i));
             }
-            return (type, q, i);
-        }).Where(p => p.q > 0).OrderByDescending(p => p.q).ThenBy(p => p.i);
-        foreach (var (type, _, _) in parts)
-        {
-            foreach (var candidate in new[] { "application/json", "text/html" })
-            {
-                var slash = candidate.IndexOf('/');
-                if (type == candidate || type == "*/*" || type == $"{candidate[..slash]}/*") return candidate == "application/json";
-            }
+            i++;
         }
-        return false;
+        // q の高い順、同じなら * の無いほうが先、それも同じなら書かれた順
+        parts.Sort((a, b) =>
+            a.Q != b.Q ? b.Q.CompareTo(a.Q)
+            : (a.Subtype == "*") != (b.Subtype == "*") ? (a.Subtype == "*" ? 1 : -1)
+            : (a.Type == "*") != (b.Type == "*") ? (a.Type == "*" ? 1 : -1)
+            : a.I.CompareTo(b.I));
+        int Priority(string type, string subtype) => parts.FindIndex(p => (p.Type == type || p.Type == "*") && (p.Subtype == subtype || p.Subtype == "*"));
+        var json = Priority("application", "json");
+        var html = Priority("text", "html");
+        return json != -1 && (html == -1 || json <= html);
     }
+
+    [GeneratedRegex("([^/ \t]+)/([^; \t]+)[ \t]*(?:;[ \t]*q=([0-9.]+))?")]
+    private static partial Regex AcceptPart();
 
     /// <summary>エラーを返す。JSON がほしい要求には {"message"}、それ以外は画面</summary>
     public static Task WriteError(HttpContext http, int status, string message)

@@ -29,10 +29,54 @@ public static partial class Dates
         if (tz.Length is 0 or > 64 || tz.Contains("..", StringComparison.Ordinal)) return null;
         TimeZoneInfo? zone = null;
         if (string.Equals(tz, "UTC", StringComparison.OrdinalIgnoreCase)) zone = TimeZoneInfo.Utc;
-        else if (ZoneNames.Value.TryGetValue(tz, out var id) && TimeZoneInfo.TryFindSystemTimeZoneById(id, out var z)) zone = z;
+        else if (ZoneNames.Value.TryGetValue(LegacyIds.GetValueOrDefault(tz, tz), out var id) && TimeZoneInfo.TryFindSystemTimeZoneById(id, out var z)) zone = z;
+        else if (OffsetZone().Match(tz) is { Success: true } m)
+        {
+            // Intl が受ける "+09:00" の形 (固定のずれ)
+            var h = int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
+            var min = m.Groups[3].Success ? int.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture) : 0;
+            if (h <= 23 && min <= 59)
+            {
+                var offset = new TimeSpan(h, min, 0) * (m.Groups[1].Value == "-" ? -1 : 1);
+                zone = TimeZoneInfo.CreateCustomTimeZone(tz, offset, tz, tz);
+            }
+        }
         if (zone is not null) Zones[tz] = zone;
         return zone;
     }
+
+    [GeneratedRegex(@"^([+-])([0-9]{2})(?::?([0-9]{2}))?\z")]
+    private static partial Regex OffsetZone();
+
+    /// <summary>ICU (Intl) が受ける、zoneinfo にファイルの無い古い 3 文字の ID</summary>
+    static readonly Dictionary<string, string> LegacyIds = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["ACT"] = "Australia/Darwin",
+        ["AET"] = "Australia/Sydney",
+        ["AGT"] = "America/Argentina/Buenos_Aires",
+        ["ART"] = "Africa/Cairo",
+        ["AST"] = "America/Anchorage",
+        ["BET"] = "America/Sao_Paulo",
+        ["BST"] = "Asia/Dhaka",
+        ["CAT"] = "Africa/Harare",
+        ["CNT"] = "America/St_Johns",
+        ["CST"] = "America/Chicago",
+        ["CTT"] = "Asia/Shanghai",
+        ["EAT"] = "Africa/Addis_Ababa",
+        ["ECT"] = "Europe/Paris",
+        ["IET"] = "America/Indiana/Indianapolis",
+        ["IST"] = "Asia/Kolkata",
+        ["JST"] = "Asia/Tokyo",
+        ["MIT"] = "Pacific/Apia",
+        ["NET"] = "Asia/Yerevan",
+        ["NST"] = "Pacific/Auckland",
+        ["PLT"] = "Asia/Karachi",
+        ["PNT"] = "America/Phoenix",
+        ["PRT"] = "America/Puerto_Rico",
+        ["PST"] = "America/Los_Angeles",
+        ["SST"] = "Pacific/Guadalcanal",
+        ["VST"] = "Asia/Ho_Chi_Minh",
+    };
 
     static readonly string[] NotZones = ["posix/", "right/", "SystemV/"];
     static readonly string[] NotZoneFiles = ["localtime", "posixrules", "Factory", "leapseconds", "leap-seconds.list", "tzdata.zi", "zone.tab", "zone1970.tab", "zonenow.tab", "iso3166.tab", "+VERSION", "SECURITY"];

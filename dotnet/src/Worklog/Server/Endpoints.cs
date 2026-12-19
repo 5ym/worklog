@@ -14,7 +14,7 @@ public static class Endpoints
     static readonly string[] AllMethods = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 
     /// <summary>決めていないメソッドに 405 (SvelteKit の「{METHOD} method not allowed」)</summary>
-    static void MethodNotAllowed(WebApplication app, string path, params string[] allowed)
+    internal static void MethodNotAllowed(WebApplication app, string path, params string[] allowed)
     {
         // GET があれば HEAD も受ける (SvelteKit の allowed_methods と同じ並び)
         var allow = allowed.Contains("GET") ? [.. allowed, "HEAD"] : allowed;
@@ -166,7 +166,7 @@ public static class Endpoints
             var confirm = "";
             try
             {
-                if (http.Request.HasFormContentType) confirm = Field(await Form(http), "confirm").Trim();
+                if (http.Request.HasFormContentType) confirm = Logic.JsText.Trim(Field(await Form(http), "confirm"));
             }
             catch (InvalidDataException)
             {
@@ -293,10 +293,11 @@ public static class Endpoints
             ClientErrorReport? report;
             try
             {
-                using var doc = JsonDocument.Parse(text);
+                // JSON.parse は対の無いサロゲートも受けるが、.NET は読めない。U+FFFD に替えてから読む
+                using var doc = JsonDocument.Parse(ClientError.ReplaceLoneSurrogates(text));
                 report = ClientError.Sanitize(doc.RootElement);
             }
-            // 対のないサロゲートは GetString が InvalidOperationException を投げる。何が来ても 204 で返す
+            // 何が来ても 204 で返す
             catch (Exception e) when (e is JsonException or InvalidOperationException)
             {
                 return NoContent();

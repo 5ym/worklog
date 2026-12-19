@@ -198,7 +198,7 @@ public sealed class Feedback(Db db, Notify notify)
     /// <summary>受け付けたら null、だめなら利用者向けの文言</summary>
     public string? RecordSourceRequest(string userId, string body, IReadOnlyList<string> connectedKinds)
     {
-        var text = body.Trim();
+        var text = Logic.JsText.Trim(body);
         if (text.Length == 0) return "内容を入力してください。";
         if (text.Length > MaxBodyLength) return $"{MaxBodyLength}文字以内で入力してください。";
 

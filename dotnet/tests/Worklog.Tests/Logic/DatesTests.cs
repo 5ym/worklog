@@ -90,5 +90,8 @@ public sealed class DatesTests
         Assert.IsFalse(Dates.IsValidTimeZone("posix/Asia/Tokyo"));
         Assert.IsFalse(Dates.IsValidTimeZone("localtime"));
         Assert.IsFalse(Dates.IsValidTimeZone("Not/AZone"));
+        // ICU が受ける古い ID と固定のずれ
+        Assert.AreEqual(TimeSpan.FromHours(9), Dates.Zone("JST").BaseUtcOffset);
+        Assert.AreEqual(TimeSpan.FromHours(9), Dates.Zone("+09:00").BaseUtcOffset);
     }
 }

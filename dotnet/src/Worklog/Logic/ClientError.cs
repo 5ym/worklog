@@ -46,12 +46,18 @@ public static partial class ClientError
     [GeneratedRegex("AdsBot|Googlebot|Google-InspectionTool|Mediapartners-Google|bingbot|BingPreview|Applebot|DuckDuckBot|YandexBot|Baiduspider|PetalBot|Bytespider|facebookexternalhit|Twitterbot|LinkedInBot|Slackbot|Discordbot|HeadlessChrome|Lighthouse|PTST|GTmetrix|Pingdom|UptimeRobot", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex BotUa();
 
+    /// <summary>JSON の文字列の中の対の無いサロゲート (\\uD800 など) を \\uFFFD に替える</summary>
+    public static string ReplaceLoneSurrogates(string json) => LoneSurrogate().Replace(json, "\\uFFFD");
+
+    [GeneratedRegex(@"\\u[dD][89abAB][0-9a-fA-F]{2}(?!\\u[dD][c-fC-F][0-9a-fA-F]{2})|(?<!\\u[dD][89abAB][0-9a-fA-F]{2})\\u[dD][c-fC-F][0-9a-fA-F]{2}")]
+    private static partial Regex LoneSurrogate();
+
     public static bool IsBot(string? ua) => !string.IsNullOrEmpty(ua) && BotUa().IsMatch(ua);
 
     /// <summary>通知するに値しないエラー (拡張機能・cross-origin・遷移で切れた読み込み・クローラ)</summary>
     public static bool IsNoise(string message, string? stack = null, string? ua = null)
     {
-        var m = message.Trim();
+        var m = JsText.Trim(message);
         if (Ignored.Any(re => re.IsMatch(m))) return true;
         if (!string.IsNullOrEmpty(stack) && ExtensionOrigin().IsMatch(stack)) return true;
         return IsBot(ua);
@@ -65,7 +71,7 @@ public static partial class ClientError
         if (input.ValueKind != JsonValueKind.Object) return null;
         string? Str(string name) => input.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
-        var message = Str("message")?.Trim() ?? "";
+        var message = Str("message") is { } raw ? JsText.Trim(raw) : "";
         if (message.Length == 0) return null;
 
         var kind = Str("kind");

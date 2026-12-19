@@ -32,10 +32,9 @@ public sealed record Settings
     public string? GoogleClientId { get; init; }
     public string? GoogleClientSecret { get; init; }
 
-    /// <summary>前段が Host を書き換える・平文で受けるとき (adapter-bun の HOST_HEADER など)</summary>
+    /// <summary>前段が Host を書き換える・平文で受けるとき (adapter-bun の HOST_HEADER など)。ADDRESS_HEADER は読む場所が無いので持たない</summary>
     public string? HostHeader { get; init; }
     public string? ProtocolHeader { get; init; }
-    public string? AddressHeader { get; init; }
     /// <summary>待ち受けるポート (adapter-bun と同じ PORT。既定 3000)。0 なら空いているもの</summary>
     public int Port { get; init; } = 3000;
     public string Host { get; init; } = "0.0.0.0";
@@ -103,7 +102,6 @@ public sealed record Settings
             GoogleClientSecret = Get("GOOGLE_CLIENT_SECRET"),
             HostHeader = Get("HOST_HEADER"),
             ProtocolHeader = Get("PROTOCOL_HEADER"),
-            AddressHeader = Get("ADDRESS_HEADER"),
             Port = port,
             Host = Or("HOST", "0.0.0.0"),
             E2ELoginSecret = Dev ? Get("E2E_LOGIN_SECRET") : null,
