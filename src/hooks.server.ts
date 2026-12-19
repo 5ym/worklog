@@ -4,6 +4,10 @@ import { purgeExpiredSessions } from '#lib/server/account.js';
 import { nowSec } from '#lib/server/db.js';
 import { notifyError } from '#lib/server/notify.js';
 import { maybeSendDigest } from '#lib/server/digest.js';
+import { setPlan } from '#lib/server/set-plan.js';
+
+// `worklog set-plan ...` は運用コマンドを動かして終わる。サーバーが待ち受ける前に読まれる
+if (process.argv[2] === 'set-plan') process.exit(setPlan(process.argv.slice(3)));
 
 /** 期限切れセッションの掃除を1時間おきに1回だけ走らせる(専用のスケジューラを持たない) */
 const PURGE_INTERVAL_SEC = 60 * 60;
