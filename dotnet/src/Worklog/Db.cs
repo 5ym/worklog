@@ -38,7 +38,15 @@ public sealed class Db
             {
                 if (!_migrated)
                 {
-                    Migrate(c);
+                    try
+                    {
+                        Migrate(c);
+                    }
+                    catch
+                    {
+                        c.Dispose();
+                        throw;
+                    }
                     _migrated = true;
                 }
             }

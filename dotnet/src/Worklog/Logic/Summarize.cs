@@ -5,7 +5,7 @@ namespace Worklog.Logic;
 /// <param name="Kind">ソースの種別 (<see cref="SourceKind"/>)</param>
 /// <param name="Label">細かいほうの見出し (コミットメッセージ・チケット件名)</param>
 /// <param name="Group">粗いほうの見出し = 案件の単位 (リポジトリ・プロジェクト・チャンネル)</param>
-public sealed record ActivityEvent(long Ts, string Kind, string? Label = null, string? Group = null);
+public sealed record ActivityEvent(double Ts, string Kind, string? Label = null, string? Group = null);
 
 /// <summary>作業の材料の粒度。Project は案件単位 (既定)、Detail は見出しを 1 件ずつ</summary>
 public enum NoteLevel
@@ -121,7 +121,7 @@ public static class Summary
             // 稼働日の枠は [その日の dayStart, 24 時間後 - 1 分]。バッファがはみ出しても枠に収める
             var head = sessions[0];
             var tail = sessions[^1];
-            var dayBase = Dates.LocalDayStartEpoch(head.First.Ts - dayStart * 60L, date, tz) + dayStart * 60L;
+            var dayBase = Dates.LocalDayStartEpoch(head.First.Ts - dayStart * 60.0, date, tz) + dayStart * 60.0;
             var dayEnd = dayBase + 24 * 3600 - 60;
             var startEpoch = Math.Max(head.First.Ts - Before(head.First), dayBase);
             var endEpoch = Math.Min(tail.Last.Ts + After(tail.Last), dayEnd);

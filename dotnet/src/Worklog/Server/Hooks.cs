@@ -76,12 +76,12 @@ public sealed class Hooks(Auth auth, Account account, DigestSender digest, Notif
             return;
         }
 
-        http.SetSessionUser(auth.ResolveSession(http.GetCookie(Auth.SessionCookie)));
-        MaybePurge();
-        MaybeDigest();
-
         try
         {
+            // DB の障害もエラーの画面と通知に流す (handle の中で起きたのと同じ扱い)
+            http.SetSessionUser(auth.ResolveSession(http.GetCookie(Auth.SessionCookie)));
+            MaybePurge();
+            MaybeDigest();
             await next(http);
         }
         catch (KitRedirect r) when (!http.Response.HasStarted)

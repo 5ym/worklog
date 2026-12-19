@@ -77,5 +77,18 @@ public sealed class DatesTests
         Assert.IsFalse(Dates.IsValidMonth("2026-13"));
         Assert.IsFalse(Dates.IsValidMonth("2026-07\n"));
         Assert.IsFalse(Dates.IsValidMonth(null));
+        // 全角の数字は通さない (.NET の \d は Unicode の数字にも当たる)
+        Assert.IsFalse(Dates.IsValidMonth("２０２６-07"));
+    }
+
+    [TestMethod]
+    public void タイムゾーンは大文字小文字を問わずIANAの名前だけ受ける()
+    {
+        Assert.IsTrue(Dates.IsValidTimeZone("Asia/Tokyo"));
+        Assert.IsTrue(Dates.IsValidTimeZone("asia/tokyo"));
+        Assert.IsTrue(Dates.IsValidTimeZone("UTC"));
+        Assert.IsFalse(Dates.IsValidTimeZone("posix/Asia/Tokyo"));
+        Assert.IsFalse(Dates.IsValidTimeZone("localtime"));
+        Assert.IsFalse(Dates.IsValidTimeZone("Not/AZone"));
     }
 }

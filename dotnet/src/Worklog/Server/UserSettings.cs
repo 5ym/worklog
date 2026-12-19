@@ -45,7 +45,7 @@ public sealed partial class UserSettings(Db db)
         return tz.Length > 0 && Dates.IsValidTimeZone(tz) ? tz : fallback;
     }
 
-    [GeneratedRegex(@"^(\d{1,2}):(\d{2})\z")]
+    [GeneratedRegex(@"^([0-9]{1,2}):([0-9]{2})\z")]
     private static partial Regex TimeInput();
 
     sealed class Row

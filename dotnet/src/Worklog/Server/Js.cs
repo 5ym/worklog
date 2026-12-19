@@ -35,7 +35,7 @@ public static partial class JsNumber
 
     public static bool IsFinite(double n) => double.IsFinite(n);
 
-    [GeneratedRegex(@"^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?\z")]
+    [GeneratedRegex(@"^[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?\z")]
     private static partial Regex Decimal();
 }
 
