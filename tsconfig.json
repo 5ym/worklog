@@ -1,12 +1,4 @@
 {
 	"extends": "$app/tsconfig",
-	"compilerOptions": {
-		"rewriteRelativeImportExtensions": true,
-		"sourceMap": true,
-		"strict": true
-	},
-	// bun check (--runExternalCode) が .svelte を TS に変換して検査するため
-	"contentMappers": [{ "package": "@sveltejs/ts-content-mapper" }],
-	// 2 までの自動生成 (.svelte-kit/tsconfig.json) と同じ範囲を見る
-	"include": ["src", "vite.config.ts"]
+	"contentMappers": [{ "package": "@sveltejs/ts-content-mapper" }]
 }
