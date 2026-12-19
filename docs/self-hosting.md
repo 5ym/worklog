@@ -102,11 +102,11 @@ token rotation は **Opt In しない**（トークンが短時間で失効し�
 
 人数の多いところで使い方を絞りたいときは `ENFORCE_PLAN_LIMITS=true` にする。Free は「今月と先月・連携1つまで」になり
 （[`src/lib/worklog/entitlement.ts`](../src/lib/worklog/entitlement.ts)）、画面には「管理者に Pro を付けてもらう」と出る。
-課金の仕組みは無いので、Pro は運用スクリプトで DB を書き換えて付ける。
+課金の仕組みは無いので、Pro は運用コマンドで DB を書き換えて付ける。
 
 ```sh
-docker exec worklog bun scripts/set-plan.ts                    # 一覧
-docker exec worklog bun scripts/set-plan.ts me@example.com pro  # 変更
+docker exec worklog worklog set-plan                    # 一覧
+docker exec worklog worklog set-plan me@example.com pro  # 変更
 ```
 
 `ADMIN_GITHUB_LOGINS`（GitHub の login かメールアドレスをカンマ区切り）に入れた人は `/admin` を開ける。

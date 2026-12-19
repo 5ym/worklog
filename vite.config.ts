@@ -16,8 +16,15 @@ export default defineConfig(({ command }) => ({
 				if (command === 'build') process.exitCode = 1;
 			},
 			// CSV の API は集計を待ってからヘッダーを返すので、Bun の既定 (10 秒) では応答の前に切られる
-			// (2026-11-21)。経路の時間切れ (110 秒) より長くする。上限は 255
-			adapter: adapter({ serverOptions: { idleTimeout: 120 } }),
+			// (2026-11-21)。経路の時間切れ (110 秒) より長くする。上限は 255。
+			// 画面のファイルも埋め込んだ 1 つの実行ファイル (build/server) にし、使わない API を外す (trim)。
+			// BUN_TARGET (Dockerfile) があれば別の CPU 向けに作る
+			adapter: adapter({
+				serverOptions: { idleTimeout: 120 },
+				buildOptions: {
+					compile: { trim: true, ...(process.env.BUN_TARGET && { target: process.env.BUN_TARGET }) }
+				}
+			}),
 			// E2E は vite dev を何本も立てるので、生成物 (dev の環境変数を含む) の置き場をアプリごとに分ける
 			outDir: process.env.SVELTEKIT_OUT_DIR || '.svelte-kit',
 			// デプロイで消えたチャンクを開きっぱなしのタブが取りに行かないよう、版を見て次の遷移をフルリロードに
