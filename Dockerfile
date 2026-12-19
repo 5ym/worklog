@@ -1,4 +1,4 @@
-FROM oven/bun:1.4.5-slim AS base
+FROM oven/bun:1.5.0-slim AS base
 WORKDIR /usr/src/app
 EXPOSE 3000
 # 型検査 (scripts/typecheck.ts) の .svelte の変換 (@sveltejs/ts-content-mapper) は本物の Node で動く。
@@ -8,7 +8,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 && r
 
 # 組む段はビルドするマシンの CPU で動かす。出てくるのは JS だけで CPU に依存しないので、
 # arm64 のイメージを作るときもエミュレーションで bun i や vite build を回さずに済む
-FROM --platform=$BUILDPLATFORM oven/bun:1.4.5-slim AS builder
+FROM --platform=$BUILDPLATFORM oven/bun:1.5.0-slim AS builder
 WORKDIR /usr/src/app
 ENV NODE_ENV=production
 COPY package.json bun.lock ./
@@ -23,7 +23,7 @@ RUN mkdir -p /out/data
 # データのボリュームは 1000 のものなので、変えると書けなくなる。distroless には bun という名前のユーザーが無いので数字で書く。
 # 実行時の依存 (dependencies) は無い。使うものは全部 build に束ねられている。
 # 運用スクリプト (scripts/set-plan.ts) は bun を直に起こすだけなので、シェルが無くても動く
-FROM oven/bun:1.4.5-distroless
+FROM oven/bun:1.5.0-distroless
 WORKDIR /usr/src/app
 EXPOSE 3000
 COPY --from=builder   --chown=1000:1000 /out/ ./

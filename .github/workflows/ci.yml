@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-26.04
     # 開発と同じ oven/bun のコンテナで回す。package.json の preinstall は /usr/src/app 以外での
     # install を止める (bun の版違いの事故よけ) ので、チェックアウトしたものをそこへ写して回す
-    container: oven/bun:1.4.5-slim
+    container: oven/bun:1.5.0-slim
     steps:
       - uses: actions/checkout@v7
       - name: Copy to /usr/src/app
