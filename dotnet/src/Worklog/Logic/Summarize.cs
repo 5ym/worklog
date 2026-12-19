@@ -188,16 +188,44 @@ public static class Summary
 }
 
 /// <summary>
-/// JS の localeCompare (ICU の既定の照合) に寄せた比べ方。大文字小文字は区別せずに比べ、同じなら小文字を先にする。
-/// ICU は持たない (chiseled に無い) ので、かなや漢字は符号の順になる
+/// JS の localeCompare (ICU の既定の照合) に寄せた比べ方。ICU は持たない (chiseled に無い) ので、ASCII だけ ICU と同じ順を自前で持つ:
+/// 空白・記号 (ICU の並び) &lt; 数字 &lt; 英字 (大文字小文字は区別しない)。全部同じなら小文字が先。ASCII の外 (かな・漢字) は符号の順
 /// </summary>
 public sealed class LocaleCompare : IComparer<string>
 {
     public static readonly LocaleCompare Instance = new();
 
+    // ICU の root の照合での ASCII の記号の並び
+    const string Punctuation = " _-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$";
+
+    static int Primary(char c)
+    {
+        var p = Punctuation.IndexOf(c, StringComparison.Ordinal);
+        if (p >= 0) return p;
+        if (char.IsAsciiDigit(c)) return 100 + (c - '0');
+        if (char.IsAsciiLetter(c)) return 200 + (char.ToLowerInvariant(c) - 'a');
+        return c < 0x80 ? 50 + c : 1000 + c;
+    }
+
     public int Compare(string? x, string? y)
     {
-        var c = string.Compare(x, y, StringComparison.OrdinalIgnoreCase);
-        return c != 0 ? c : -string.CompareOrdinal(x, y);
+        if (ReferenceEquals(x, y)) return 0;
+        if (x is null) return -1;
+        if (y is null) return 1;
+        for (var i = 0; i < Math.Min(x.Length, y.Length); i++)
+        {
+            var d = Primary(x[i]).CompareTo(Primary(y[i]));
+            if (d != 0) return d;
+        }
+        if (x.Length != y.Length) return x.Length.CompareTo(y.Length);
+        // 字は同じで大文字小文字だけ違う: 小文字が先
+        for (var i = 0; i < x.Length; i++)
+        {
+            if (x[i] == y[i]) continue;
+            if (char.IsAsciiLetterLower(x[i]) && char.IsAsciiLetterUpper(y[i])) return -1;
+            if (char.IsAsciiLetterUpper(x[i]) && char.IsAsciiLetterLower(y[i])) return 1;
+            return x[i].CompareTo(y[i]);
+        }
+        return 0;
     }
 }

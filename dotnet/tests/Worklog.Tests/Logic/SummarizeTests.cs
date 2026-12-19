@@ -171,3 +171,14 @@ public sealed class SummarizeTests
         Assert.AreSequenceEqual(new[] { "Alpha", "beta" }, Summary.Summarize(e, Opts())[0].Notes.Select(n => n.Name).ToArray());
     }
 }
+
+[TestClass]
+public sealed class LocaleCompareTests
+{
+    [TestMethod]
+    public void ASCIIはICUと同じく記号_数字_英字の順で大文字小文字は小文字が先()
+    {
+        string[] names = ["ax", "_x", "billingapi", "billing_api", "B", "b", "9a", "-x", "#x"];
+        Assert.AreSequenceEqual(new[] { "_x", "-x", "#x", "9a", "ax", "b", "B", "billing_api", "billingapi" }, names.Order(LocaleCompare.Instance).ToArray());
+    }
+}

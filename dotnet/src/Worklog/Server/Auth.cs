@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using Worklog.Data;
 using Worklog.Logic;
 
@@ -36,6 +37,37 @@ public sealed class Auth(Db db, Notify notify)
     {
         using var c = db.Open();
         var now = Db.NowSec();
+        // 引いて無ければ作る、を 1 つの書き込みにまとめる (同じ人の同時のログインで users が 2 行できないように)
+        c.Execute("BEGIN IMMEDIATE");
+        string userId;
+        bool created;
+        try
+        {
+            (userId, created) = Upsert(c, identity, now);
+            c.Execute("COMMIT");
+        }
+        catch
+        {
+            c.Execute("ROLLBACK");
+            throw;
+        }
+        if (!created) return userId;
+
+        // 新規登録を知らせる (ログインは知らせない)。通算の人数を添える
+        var total = c.ExecuteScalar<long>("SELECT COUNT(*) AS n FROM users");
+        notify.Event("新規登録",
+        [
+            new("通算", $"{total} 人目"),
+            new("認証", identity.Provider),
+            new("表示名", identity.Login ?? identity.DisplayName ?? "(なし)"),
+            new("メール", Redact.MaskEmail(identity.Email)),
+        ]);
+        return userId;
+    }
+
+    /// <summary>行を引くか作る。新しい人を作ったときだけ created</summary>
+    static (string UserId, bool Created) Upsert(SqliteConnection c, ExternalIdentity identity, long now)
+    {
         var existing = c.ExecuteScalar<string?>("SELECT user_id FROM identities WHERE provider = @Provider AND provider_user_id = @ProviderUserId", Sql.Args(new { identity.Provider, identity.ProviderUserId }));
         if (existing is not null)
         {
@@ -43,7 +75,7 @@ public sealed class Auth(Db db, Notify notify)
                 UPDATE identities SET email = @Email, display_name = @DisplayName, avatar_url = @AvatarUrl, login = @Login, email_verified = @verified
                 WHERE provider = @Provider AND provider_user_id = @ProviderUserId
                 """, new { identity.Email, identity.DisplayName, identity.AvatarUrl, identity.Login, verified = identity.EmailVerified ? 1 : 0, identity.Provider, identity.ProviderUserId });
-            return existing;
+            return (existing, false);
         }
 
         var linked = identity.EmailVerified && !string.IsNullOrEmpty(identity.Email)
@@ -58,18 +90,7 @@ public sealed class Auth(Db db, Notify notify)
             """, new { id = Crypto.RandomId(), userId, identity.Provider, identity.ProviderUserId, identity.Email, identity.DisplayName, identity.AvatarUrl, identity.Login, verified = identity.EmailVerified ? 1 : 0, now });
 
         // 既存のアカウントに足しただけなら登録ではない
-        if (linked is not null) return userId;
-
-        // 新規登録を知らせる (ログインは知らせない)。通算の人数を添える
-        var total = c.ExecuteScalar<long>("SELECT COUNT(*) AS n FROM users");
-        notify.Event("新規登録",
-        [
-            new("通算", $"{total} 人目"),
-            new("認証", identity.Provider),
-            new("表示名", identity.Login ?? identity.DisplayName ?? "(なし)"),
-            new("メール", Redact.MaskEmail(identity.Email)),
-        ]);
-        return userId;
+        return (userId, linked is null);
     }
 
     public (string Id, long ExpiresAt) CreateSession(string userId)

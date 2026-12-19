@@ -95,6 +95,12 @@ public sealed class Hooks(Auth auth, Account account, DigestSender digest, Notif
             ResetResponse(http);
             await Kit.WriteError(http, e.Status, e.Message);
         }
+        catch (BadHttpRequestException e) when (!http.Response.HasStarted)
+        {
+            // 本文が上限を超えた (413) などの要求の誤り。adapter-bun と同じく状態だけ返し、通知しない
+            ResetResponse(http);
+            http.Response.StatusCode = e.StatusCode;
+        }
         catch (Exception e) when (!http.Response.HasStarted && e is not OperationCanceledException)
         {
             // 画面に返すのは定型文だけ (トークンなどが混ざりうる)。中身はログと通知へ

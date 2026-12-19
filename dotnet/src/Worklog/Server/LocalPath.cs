@@ -25,8 +25,8 @@ public static class LocalPath
         var path = queryAt >= 0 ? s[..queryAt] : s;
 
         var result = new StringBuilder(Normalize(path));
-        if (query is not null) result.Append('?').Append(Escape(query, static c => c is ' ' or '"' or '#' or '<' or '>' or '\''));
-        if (hash is not null) result.Append('#').Append(Escape(hash, static c => c is ' ' or '"' or '<' or '>' or '`'));
+        if (query is { Length: > 0 }) result.Append('?').Append(Escape(query, static c => c is ' ' or '"' or '#' or '<' or '>' or '\''));
+        if (hash is { Length: > 0 }) result.Append('#').Append(Escape(hash, static c => c is ' ' or '"' or '<' or '>' or '`'));
         return result.ToString();
     }
 

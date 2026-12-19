@@ -12,6 +12,9 @@ public sealed class LocalPathTests
         Assert.AreEqual("/", LocalPath.Of("/"));
         Assert.AreEqual("/account?upgraded=1#plan", LocalPath.Of("/account?upgraded=1#plan"));
         Assert.AreEqual("/settings", LocalPath.Of("/settings"));
+        // 空のクエリとフラグメントは URL と同じく落とす
+        Assert.AreEqual("/x", LocalPath.Of("/x?"));
+        Assert.AreEqual("/x", LocalPath.Of("/x#"));
     }
 
     [TestMethod]

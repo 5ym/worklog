@@ -296,7 +296,8 @@ public static class Endpoints
                 using var doc = JsonDocument.Parse(text);
                 report = ClientError.Sanitize(doc.RootElement);
             }
-            catch (JsonException)
+            // 対のないサロゲートは GetString が InvalidOperationException を投げる。何が来ても 204 で返す
+            catch (Exception e) when (e is JsonException or InvalidOperationException)
             {
                 return NoContent();
             }
