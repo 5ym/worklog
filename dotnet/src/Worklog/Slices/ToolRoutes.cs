@@ -20,7 +20,9 @@ public static class ToolRoutes
         app.MapPage("/connect", (http, form) =>
         {
             var data = PageRoutes.Service<ConnectPage>(http).Load(http);
-            return Pages.Connect.Create(new ConnectView(Chrome.For(http), data, FromData(form), http.Request.Query));
+            // 失敗したら秘密でない入力を戻す (旧画面は use:enhance で入力が残った。トークンは戻さない)
+            var posted = form is { Status: >= 400 } && http.Request.HasFormContentType ? http.Request.Form : null;
+            return Pages.Connect.Create(new ConnectView(Chrome.For(http), data, FromData(form), http.Request.Query, posted));
         }, actions);
     }
 

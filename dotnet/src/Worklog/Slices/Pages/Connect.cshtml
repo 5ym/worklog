@@ -37,6 +37,10 @@
         ["cancelled"] = "認可が完了しませんでした。",
     };
 
+    // 失敗した接続のフォームに、送られた秘密でない入力を戻す (旧画面は use:enhance で残った)
+    string V(string action, string name, string fallback = "") =>
+        Model.Posted is { } p && Model.Query.ContainsKey("/" + action) && p.TryGetValue(name, out var v) ? v.ToString() : fallback;
+
     string? Q(string key) => Model.Query.TryGetValue(key, out var v) && v.Count > 0 && !string.IsNullOrEmpty(v[0]) ? v[0] : null;
 
     /// <summary>OAuth の往復から戻ったときの結果 (?github_error= / ?github=connected)</summary>
@@ -336,7 +340,7 @@ else
 				<form method="POST" action="?/gitlab" class="stack tight" data-submitting>
 					<label class="field">
 						<span class="lab">インスタンス URL</span>
-						<input type="text" name="url" value="https://gitlab.com" placeholder="https://gitlab.com" />
+						<input type="text" name="url" value="@V("gitlab", "url", "https://gitlab.com")" placeholder="https://gitlab.com" />
 					</label>
 					<label class="field">
 						<span class="lab">アクセストークン</span>
@@ -369,7 +373,7 @@ else
 				<form method="POST" action="?/backlog" class="stack tight" data-submitting>
 					<label class="field">
 						<span class="lab">スペース</span>
-						<input type="text" name="space" required value="" placeholder="example.backlog.com または example" />
+						<input type="text" name="space" required value="@V("backlog", "space", "")" placeholder="example.backlog.com または example" />
 					</label>
 					<label class="field">
 						<span class="lab">API キー</span>
@@ -425,11 +429,11 @@ else
 				<form method="POST" action="?/jira" class="stack tight" data-submitting>
 					<label class="field">
 						<span class="lab">サイトの URL</span>
-						<input type="text" name="url" required placeholder="https://example.atlassian.net" />
+						<input type="text" name="url" value="@V("jira", "url")" required placeholder="https://example.atlassian.net" />
 					</label>
 					<label class="field">
 						<span class="lab">メールアドレス（Atlassian アカウント）</span>
-						<input type="email" name="email" required autocomplete="off" />
+						<input type="email" name="email" value="@V("jira", "email")" required autocomplete="off" />
 					</label>
 					<label class="field">
 						<span class="lab">API トークン</span>
@@ -437,7 +441,7 @@ else
 					</label>
 					<label class="field">
 						<span class="lab">プロジェクトキーで絞り込む（任意・カンマ区切り）</span>
-						<input type="text" name="projects" value="" placeholder="ABC, DEF" />
+						<input type="text" name="projects" value="@V("jira", "projects", "")" placeholder="ABC, DEF" />
 					</label>
 					<div><button type="submit">保存して接続</button></div>
 				</form>
@@ -467,7 +471,7 @@ else
 				<form method="POST" action="?/openproject" class="stack tight" data-submitting>
 					<label class="field">
 						<span class="lab">インスタンス URL</span>
-						<input type="text" name="url" required value="" placeholder="https://example.openproject.com" />
+						<input type="text" name="url" required value="@V("openproject", "url", "")" placeholder="https://example.openproject.com" />
 					</label>
 					<label class="field">
 						<span class="lab">API キー</span>
@@ -475,7 +479,7 @@ else
 					</label>
 					<label class="field">
 						<span class="lab">プロジェクト識別子で絞り込む（任意・カンマ区切り）</span>
-						<input type="text" name="projects" value="" placeholder="my-project" />
+						<input type="text" name="projects" value="@V("openproject", "projects", "")" placeholder="my-project" />
 					</label>
 					<div><button type="submit">保存して接続</button></div>
 				</form>
@@ -504,7 +508,7 @@ else
 				<form method="POST" action="?/redmine" class="stack tight" data-submitting>
 					<label class="field">
 						<span class="lab">インスタンス URL</span>
-						<input type="text" name="url" required value="" placeholder="https://redmine.example.com" />
+						<input type="text" name="url" required value="@V("redmine", "url", "")" placeholder="https://redmine.example.com" />
 					</label>
 					<label class="field">
 						<span class="lab">API キー</span>
@@ -512,7 +516,7 @@ else
 					</label>
 					<label class="field">
 						<span class="lab">プロジェクト識別子で絞り込む（任意・カンマ区切り）</span>
-						<input type="text" name="projects" value="" placeholder="my-project" />
+						<input type="text" name="projects" value="@V("redmine", "projects", "")" placeholder="my-project" />
 					</label>
 					<div><button type="submit">保存して接続</button></div>
 				</form>
@@ -541,11 +545,11 @@ else
 				<form method="POST" action="?/plane" class="stack tight" data-submitting>
 					<label class="field">
 						<span class="lab">インスタンス URL（Plane Cloud なら https://app.plane.so）</span>
-						<input type="text" name="url" required value="" placeholder="https://plane.example.com" />
+						<input type="text" name="url" required value="@V("plane", "url", "")" placeholder="https://plane.example.com" />
 					</label>
 					<label class="field">
 						<span class="lab">ワークスペースの slug（URL の最初の部分。画面の URL を上に貼れば空でよい）</span>
-						<input type="text" name="workspace" value="" placeholder="my-team" />
+						<input type="text" name="workspace" value="@V("plane", "workspace", "")" placeholder="my-team" />
 					</label>
 					<label class="field">
 						<span class="lab">API キー</span>
@@ -553,7 +557,7 @@ else
 					</label>
 					<label class="field">
 						<span class="lab">プロジェクト識別子で絞り込む（任意・カンマ区切り）</span>
-						<input type="text" name="projects" value="" placeholder="WEB, API" />
+						<input type="text" name="projects" value="@V("plane", "projects", "")" placeholder="WEB, API" />
 					</label>
 					<div><button type="submit">保存して接続</button></div>
 				</form>
