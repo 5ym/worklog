@@ -43,7 +43,7 @@ public sealed record AdminModel(
 public sealed record PageModel<T>(Chrome Chrome, T Data);
 
 /// <summary>連携の画面。Form はアクションの結果、Query は OAuth の往復から戻ったときの結果</summary>
-public sealed record ConnectView(Chrome Chrome, ConnectPageModel Data, ConnectForm? Form, IQueryCollection Query, IFormCollection? Posted = null);
+public sealed record ConnectView(Chrome Chrome, ConnectPageModel Data, ConnectForm? Form, IQueryCollection Query, IFormCollection? Posted = null, bool AfterConnect = false);
 
 /// <summary>稼働表の集計の部分。Streamed なら末尾の template に入る (tbody は書かずパーサに補わせる。流した HTML の表は差し込むまで表として読ませない)</summary>
 public sealed record ReportOutModel(ReportReadyModel Data, bool Streamed);

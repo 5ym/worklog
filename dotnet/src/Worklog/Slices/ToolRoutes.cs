@@ -22,7 +22,9 @@ public static class ToolRoutes
             var data = PageRoutes.Service<ConnectPage>(http).Load(http);
             // 失敗したら秘密でない入力を戻す (旧画面は use:enhance で入力が残った。トークンは戻さない)
             var posted = form is { Status: >= 400 } && http.Request.HasFormContentType ? http.Request.Form : null;
-            return Pages.Connect.Create(new ConnectView(Chrome.For(http), data, FromData(form), http.Request.Query, posted));
+            // 接続のアクションの結果か (旧画面は use:enhance で、URL も見た記録もそのままだった)
+            var afterConnect = form is not null && ConnectPage.FormKinds.Contains(Ui.ActionName(http.Request));
+            return Pages.Connect.Create(new ConnectView(Chrome.For(http), data, FromData(form), http.Request.Query, posted, afterConnect));
         }, actions);
     }
 

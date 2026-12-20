@@ -142,22 +142,16 @@ for (const el of document.querySelectorAll<HTMLTimeElement>(
 }
 
 // ---- 連携の画面を見た記録 ([data-connect-seen]) ----
-// 描いた後に送る (サーバーの load で記録すると hover の先読みでも入る)。失敗しても画面には出さない
-// 旧画面は接続のフォーム (data-submitting) を use:enhance で送り、画面も URL もそのままだった。
-// ここでは素の POST なので、その結果の画面ではアクション名を URL から外し、見た記録も送らない
-const action = [...new URLSearchParams(location.search).keys()].find((k) =>
-  k.startsWith("/"),
-);
-const enhanced =
-  action !== undefined &&
-  document.querySelector(
-    `form[data-submitting][action="?${CSS.escape(action)}"]`,
-  ) !== null;
-if (enhanced) {
+// 描いた後に送る (サーバーの load で記録すると hover の先読みでも入る)。失敗しても画面には出さない。
+// 旧画面は接続のフォームを use:enhance で送り、画面も URL もそのままだった。ここでは素の POST なので、
+// その結果の画面 (サーバーが after-connect と書く) ではアクション名を URL から外し、記録も送らない
+const seenMark = document.querySelector<HTMLElement>("[data-connect-seen]");
+if (seenMark?.dataset.connectSeen === "after-connect") {
   const url = new URL(location.href);
-  url.searchParams.delete(action);
+  const action = [...url.searchParams.keys()].find((k) => k.startsWith("/"));
+  if (action !== undefined) url.searchParams.delete(action);
   history.replaceState(history.state, "", url.pathname + url.search + url.hash);
-} else if (document.querySelector("[data-connect-seen]")) {
+} else if (seenMark) {
   fetch("/connect/seen", { method: "POST" }).catch(() => {});
 }
 

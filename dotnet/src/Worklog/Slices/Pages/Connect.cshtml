@@ -131,9 +131,9 @@
 @*
 	接続のフォームは data-submitting で送る。トークンを外部 API で確かめるので数秒かかり、
 	押しても画面が変わらないと二度押しされる。解除と要望は一瞬で終わるので素の POST のまま。
-	data-connect-seen: 描いた後に app.js が /connect/seen を叩く (load で記録すると先読みでも入る)
+	data-connect-seen: 描いた後に app.js が /connect/seen を叩く (load で記録すると先読みでも入る)。接続のアクションの結果では after-connect (URL からアクション名を外し、記録しない)
 *@
-<div class="p-connect stack" data-connect-seen>
+<div class="p-connect stack" data-connect-seen="@(Model.AfterConnect ? "after-connect" : "")">
 	<div class="head">
 		<div class="grow">
 			<h1>連携の設定</h1>
