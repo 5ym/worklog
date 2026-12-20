@@ -72,20 +72,17 @@ services:
       MATTERMOST_WEBHOOK_URL: ''
 
       # --- SQLite ---
-      # 省略時は ./data/worklog.db
-      DATABASE_PATH: './data/worklog.db'
+      # 省略時は ./data/worklog.db (イメージでは /usr/src/app/data/worklog.db)
+      # DATABASE_PATH: './data/worklog.db'
 
       # --- プラン制限 ---
       # 既定 (未設定) は制限なしで、全員が全期間・全ソースを使える。
-      # 'true' にすると Free は「今月と先月・連携1つまで」になり、Pro は scripts/set-plan.ts で付ける。
+      # 'true' にすると Free は「今月と先月・連携1つまで」になり、Pro は ./s.sh p (docker exec worklog worklog set-plan) で付ける。
       # ENFORCE_PLAN_LIMITS: 'true'
 
       # --- 公開URL ---
       # OAuth のリダイレクト URL は、来たリクエストの Host とスキームから組む。
-      # (ORIGIN は adapter-bun には無い。開発サーバ(vite dev)はもともと読まない)
-      # 組んだもの (adapter-bun) をリバースプロキシ配下で動かし、前段が Host を書き換える・
-      # 平文で受けるときだけ下記を設定する
-      # ADDRESS_HEADER: 'x-forwarded-for'
+      # 前段が Host を書き換える・平文で受けるときだけ下記を設定する (既定のスキームは https)
       # PROTOCOL_HEADER: 'x-forwarded-proto'
       # HOST_HEADER: 'x-forwarded-host'
       # PORT: '3000'
@@ -97,7 +94,7 @@ services:
       # BACKLOG_API_BASE: ''
       # JIRA_AUTH_BASE: ''
       # JIRA_CLOUD_API_BASE: ''
-      # E2E 用のログイン経路を開く鍵。dev ビルドでしか読まれない。
+      # E2E 用のログイン経路を開く鍵。E2E 用のビルド (compose は E2E 用で組む) でしか読まれない。
       # E2E_LOGIN_SECRET=
 
       # --- 管理画面 ---

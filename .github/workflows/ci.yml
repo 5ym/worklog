@@ -25,9 +25,6 @@ jobs:
       - name: Unit tests
         working-directory: /usr/src/app
         run: bun run test
-      - name: E2E tests
-        working-directory: /usr/src/app
-        run: bun run test:e2e
       # 型検査の .svelte の変換 (@sveltejs/ts-content-mapper) は本物の Node で動く (bun の node シムでは落ちる)。
       # Dockerfile の base 段と同じ版。Node のバイナリは libatomic1 を要る
       - name: Install libatomic1
@@ -53,7 +50,7 @@ jobs:
       # 画面の TS と CSS (client/) の検査と、wwwroot への圧縮・バンドル。ビルドはこれが無いと止まる
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.5.0
+          bun-version-file: dotnet/src/Worklog/client/package.json # packageManager の版 (Dockerfile の oven/bun と同じ)
       - name: Client
         working-directory: dotnet/src/Worklog/client
         run: bun lint && bun fmt --check && bun check && bun run bundle
@@ -65,3 +62,14 @@ jobs:
       - run: dotnet build dotnet/Worklog.slnx --no-restore
       - run: dotnet run --project dotnet/tests/Worklog.Tests --no-build
       - run: dotnet publish dotnet/src/Worklog/Worklog.csproj -c Release -r linux-x64 -o /tmp/worklog
+
+  # E2E は今の TS の試験 (e2e/) を、Dockerfile で組んだ E2E 用の AOT の実行ファイルに流す (スタブのサーバ越し。外へは出ない)
+  e2e:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build --build-arg E2E=true --target e2e-bin -o .e2e-bin .
+      - name: E2E tests
+        run: >-
+          docker run --rm -v "$PWD:/usr/src/app" -w /usr/src/app -e WORKLOG_BIN=/usr/src/app/.e2e-bin/Worklog
+          oven/bun:1.5.0-slim sh -c 'bun i --frozen-lockfile && bun test e2e'

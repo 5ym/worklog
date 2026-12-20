@@ -6,3 +6,8 @@
 /docs/
 .env*
 /compose*.yml
+**/bin/
+**/obj/
+/.e2e-bin/
+/dotnet/src/Worklog/wwwroot/app.*
+/dotnet/src/Worklog/wwwroot/pico.css
