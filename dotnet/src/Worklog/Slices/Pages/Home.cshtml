@@ -1,0 +1,270 @@
+@inherits RazorSlice<PageModel<Worklog.Server.Pages.HomeModel>>
+@implements IUsesLayout<Layout, LayoutModel>
+@functions {
+    public LayoutModel LayoutModel => new(Model.Chrome, "worklog — 書かなくていい日報と稼働表")
+    {
+        Description = "Slack や GitHub の活動ログから、その日の日報と月末の稼働表の下書きを作ります。常駐エージェントのインストールは不要で、書き忘れた日や先月分も後から作れます。",
+        OgTitle = "worklog — 書かなくていい日報と稼働表",
+        OgDescription = "常駐エージェント不要。活動ログだけを読んで、その日の日報と先月の稼働表の下書きを作ります。",
+    };
+}
+@{
+    var user = Model.Chrome.User;
+    var connected = Sources.All.Where(s => Model.Data.Connections?[s.Kind].Count > 0).ToList();
+}
+<div class="p-home">
+@if (Model.Data.Deleted)
+{
+	<div class="note ok" style="margin-bottom:1.5rem">
+		<span>アカウントと保存していたトークンをすべて削除しました。</span>
+	</div>
+}
+
+@if (user is null)
+{
+	<!-- ========== ログイン前（LP） ========== -->
+	<div class="lp">
+		<section class="hero">
+			<div class="pitch">
+				<span class="eyebrow">常駐・業務委託の月末を軽くする</span>
+				<h1>書かなくていい<br />日報と稼働表</h1>
+				<p class="lead muted">
+					@string.Join("・", Sources.Labels) の活動ログから、その日の日報と、月末の稼働表の下書きを作ります。
+					常駐エージェントのインストールは不要で、<strong>過去の日にも月にも遡って作れます</strong>。
+				</p>
+
+				@await RenderPartialAsync(Start.Create(new StartModel(Model.Data.Config.Github, Model.Chrome.GoogleLoginReady)))
+			</div>
+
+			@* 繋ぐ前に成果物を見せる。本番と同じ summarize を通した見本なので、実物と形が違うことはない *@
+@if (Model.Data.Sample is { } sample)
+{
+			<figure class="preview panel">
+				<figcaption>
+					<span class="dots"><i></i><i></i><i></i></span>
+					2026-06 の稼働表
+					<span class="tag">サンプル</span>
+				</figcaption>
+				<div class="scroll-x">
+					<table class="zebra">
+						<thead>
+							<tr>
+								<th>日付</th>
+								<th>開始</th>
+								<th>終了</th>
+								<th class="num">休憩</th>
+								<th class="num">実働</th>
+								<th>作業の材料</th>
+							</tr>
+						</thead>
+						<tbody>
+@foreach (var s in sample)
+{
+							<tr>
+								<td class="nowrap nums">@s.Date</td>
+								<td class="nums">@s.Start</td>
+								<td class="nums">@s.End</td>
+								<td class="num">@Dates.FmtHM(s.BreakMin)</td>
+								<td class="num work">@Dates.FmtHM(s.WorkMin)</td>
+								@* Svelte の each と同じく .bit と .bit の間に空白を入れない (入れると間が数 px 広がる) *@
+								<td class="notes tiny">@foreach (var n in s.Notes.Take(2)){<span class="bit"><span class="faint">@Sources.LabelOf(n.Kind)</span> <span>@n.Name</span></span>}</td>
+							</tr>
+}
+						</tbody>
+					</table>
+				</div>
+				<p class="tiny muted cap">
+					休憩は「一定時間まったく活動が無かった区間」として推定します。日ごとの行はそのまま日報の下書きになります。
+				</p>
+			</figure>
+}
+		</section>
+
+		@* 探していた言葉の画面へここで分かれる。見出しはそれぞれの LP と広告の見出しに揃えてある *@
+		<section class="entries">
+			<a href="/nippou" class="entry panel">
+				<span class="when">毎日の</span>
+				<h2>日報、書かずに作れます</h2>
+				<p class="small muted">
+					その日の開始・終了・実働と、やったことの箇条書き。書き忘れた日も後から作れます。
+				</p>
+				<span class="go">日報について →</span>
+			</a>
+			<a href="/kadouhyou" class="entry panel">
+				<span class="when">月末の</span>
+				<h2>先月の稼働表、今から作れます</h2>
+				<p class="small muted">
+					日別の開始・終了・休憩・実働の月次表を、提出用の Excel で。記録を取り始めていなくても作れます。
+				</p>
+				<span class="go">稼働表について →</span>
+			</a>
+		</section>
+
+		@* 「何をさせられるのか」を先に見せる。連携で止まる人が多いので、重さを隠さない *@
+		<section class="steps">
+			<h2>使いはじめるまで</h2>
+			<ol>
+				<li>
+					<span class="n">1</span>
+					<div>
+						<strong>ログインする</strong>
+						<p class="small muted">Google か GitHub で。登録の手続きはありません。</p>
+					</div>
+				</li>
+				<li>
+					<span class="n">2</span>
+					<div>
+						<strong>サービスを1つ繋ぐ</strong>
+						<p class="small muted">
+							GitHub は App を入れるだけ、Slack・GitLab・Backlog などは個人設定のキーを貼るだけ（1〜2分）。
+						</p>
+					</div>
+				</li>
+				<li>
+					<span class="n">3</span>
+					<div>
+						<strong>日付か月を選ぶ</strong>
+						<p class="small muted">
+							すでに残っているログから遡って作るので、<strong>その場で先月分が出ます。</strong>
+						</p>
+					</div>
+				</li>
+			</ol>
+		</section>
+
+		<section class="whys">
+			<div>
+				<h2>インストール不要</h2>
+				<p class="small muted">
+					PC に常駐ソフトを入れる必要がありません。客先で監視エージェントを入れられない環境でも使えます。
+				</p>
+			</div>
+			<div>
+				<h2>遡って作れる</h2>
+				<p class="small muted">
+					事前の準備がなくても、すでに残っている API ログから過去の日や月を再構成します。
+				</p>
+			</div>
+			<div>
+				<h2>本文は読まない</h2>
+				<p class="small muted">
+					使うのは活動の時刻と、コミットメッセージ・課題の件名・チャンネル名だけ。メッセージの本文は取得しません。
+				</p>
+			</div>
+		</section>
+	</div>
+}
+else
+{
+	<!-- ========== ログイン後 ========== -->
+	<div class="stack">
+		@* ログイン後も日報と稼働表を同じ重さで並べる (日報で来た人がここで迷わないように) *@
+@if (connected.Count > 0)
+{
+		<a class="today panel" href="/nippou">
+			<div class="grow">
+				<h2>今日の日報</h2>
+				<p class="small muted">
+					今日の開始・終了・実働と、やったことの箇条書き。前日以前にも送れます。
+				</p>
+			</div>
+			<span class="button">今日の日報を開く</span>
+		</a>
+}
+
+		<div class="head">
+			<div class="grow">
+				<h1>稼働表をつくる</h1>
+				<p class="small muted">対象の月を選ぶと、その月の稼働表を生成します。</p>
+			</div>
+@if (Model.Chrome.Limited)
+{
+			<span class="tag @(Model.Data.Plan == "pro" ? "pro" : "")">@(Model.Data.Plan == "pro" ? "Pro" : "Free")</span>
+}
+		</div>
+
+@if (connected.Count == 0)
+{
+		<div class="panel body">
+			<h2>まずサービスを1つ接続してください</h2>
+			<p class="small muted">
+				どれか1つ繋げば稼働表を作れます。GitHub は App を入れるだけ、Slack は自分のワークスペースに
+				worklog アプリを作ってトークンを登録します（所要 1〜2分）。
+			</p>
+			<div><a href="/connect" class="button">連携を設定する</a></div>
+		</div>
+}
+else
+{
+		<div class="panel body make">
+			<div class="cluster">
+@foreach (var s in connected)
+{
+				<span class="tag ok">@s.Label</span>
+}
+				<div class="grow"></div>
+				<a href="/connect" class="tiny">連携の設定</a>
+			</div>
+
+			<form method="GET" action="/reports" class="stack tight">
+				@* チェックを外した項目は送られないので、「全部外した」と「指定なし」をこの hidden で区別する *@
+				<input type="hidden" name="connset" value="1" />
+
+				<div class="cluster end">
+					<label class="field">
+						<span class="lab">対象の月</span>
+						<input type="month" name="month" value="@Model.Data.DefaultMonth" max="@Model.Data.CurrentMonth" required />
+					</label>
+					<button type="submit">稼働表を生成</button>
+				</div>
+
+				@* 接続単位で選ばせる。掛け持ちの人はここで絞れば常駐先ごとの稼働表になる *@
+@{
+    var all = Model.Data.Connections is { } summary ? summary.All.SelectMany(p => p.Value.Select(c => (c.Id, Label: Sources.LabelOf(p.Key), c.Detail))).ToList() : [];
+}
+@if (all.Count > 1)
+{
+				<div class="cluster">
+					<span class="tiny muted">使う連携</span>
+@foreach (var c in all)
+{
+					<label class="check">
+						<input type="checkbox" name="conn" value="@c.Id" checked />
+						@c.Label<span class="tiny muted">@c.Detail</span>
+					</label>
+}
+				</div>
+}
+			</form>
+
+@if (Model.Chrome.Limited && Model.Data.Plan != "pro")
+{
+			<p class="tiny muted">
+				Free の対象は <strong>@Model.Data.FreeFloor 以降</strong>（今月と先月）です。
+				それより前の月は、管理者に Pro を付けてもらうと作れます。
+			</p>
+}
+		</div>
+}
+
+@if (connected.Count < Sources.All.Length)
+{
+		<div class="rest">
+			<p class="small muted">未接続のソース（繋ぐほど休憩の誤判定が減ります）:</p>
+			<ul class="small">
+@foreach (var s in Sources.All.Where(s => !connected.Contains(s)))
+{
+				<li>
+					<strong>@s.Label</strong> <span class="muted">@s.Description</span>
+@if (Model.Chrome.Limited && Model.Data.Plan != "pro" && !Model.Data.CanAdd)
+{
+					<span class="tag pro">Pro</span>
+}
+				</li>
+}
+			</ul>
+		</div>
+}
+	</div>
+}
+</div>

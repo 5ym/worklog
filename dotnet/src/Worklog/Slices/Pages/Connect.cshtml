@@ -1,0 +1,636 @@
+@inherits RazorSlice<ConnectView>
+@implements IUsesLayout<Layout, LayoutModel>
+@using Worklog.Sources
+@functions {
+    public LayoutModel LayoutModel => new(Model.Chrome, "連携の設定 — worklog");
+
+    Worklog.Server.Pages.ConnectPageModel D => Model.Data;
+
+    // GitHub App などの往復は form ではなくクエリで結果が戻る
+    static readonly Dictionary<string, string> GithubErrors = new()
+    {
+        ["pro"] = "Free で繋げる連携の数の上限に達しています。管理者に Pro を付けてもらってください。",
+        ["unconfigured"] = "GitHub App がまだ設定されていません。管理者にお問い合わせください。",
+        ["state"] = "インストールの照合に失敗しました。もう一度やり直してください。",
+        ["cancelled"] = "インストールが完了しませんでした。",
+    };
+    static readonly Dictionary<string, string> JiraErrors = new()
+    {
+        ["pro"] = "Free で繋げる連携は1つまでです。",
+        ["unconfigured"] = "Jira の OAuth がまだ設定されていません。管理者にお問い合わせください。",
+        ["state"] = "認可の照合に失敗しました。もう一度やり直してください。",
+        ["cancelled"] = "認可が完了しませんでした。",
+        ["nosite"] = "認可されたサイトがありませんでした。サイトを選び直してください。",
+    };
+    static readonly Dictionary<string, string> SlackErrors = new()
+    {
+        ["pro"] = "Free で繋げる数を超えています。",
+        ["unconfigured"] = "Slack の OAuth がまだ設定されていません。下の手動の手順で接続できます。",
+        ["state"] = "認可の照合に失敗しました。もう一度やり直してください。",
+        ["cancelled"] = "認可が完了しませんでした。",
+    };
+    static readonly Dictionary<string, string> GoogleErrors = new()
+    {
+        ["pro"] = "Free で繋げる数を超えています。",
+        ["unconfigured"] = "Google の OAuth がまだ設定されていません。管理者にお問い合わせください。",
+        ["state"] = "認可の照合に失敗しました。もう一度やり直してください。",
+        ["cancelled"] = "認可が完了しませんでした。",
+    };
+
+    string? Q(string key) => Model.Query.TryGetValue(key, out var v) && v.Count > 0 && !string.IsNullOrEmpty(v[0]) ? v[0] : null;
+
+    /// <summary>OAuth の往復から戻ったときの結果 (?github_error= / ?github=connected)</summary>
+    void QueryAlerts(string prefix, Dictionary<string, string> errors)
+    {
+        if (Q($"{prefix}_error") is { } raw)
+        {
+            <div class="note err">@(errors.GetValueOrDefault(raw) ?? raw)</div>
+        }
+        if (Q(prefix) == "connected")
+        {
+            <div class="note ok">接続しました。</div>
+        }
+    }
+
+    int Count(string kind) => D.Connections[kind].Count;
+
+    /// <summary>サービスの見出し。名前・一言・状態の位置を節ごとに揃える (9 つ並ぶので上から探しやすく)</summary>
+    void Shead(string kind, string mark, string name, string about, bool proLockable = true)
+    {
+        <div class="shead">
+            <span class="mark @kind" aria-hidden="true">@mark</span>
+            <div class="grow">
+                <h2>@name</h2>
+                <p class="tiny muted">@about</p>
+            </div>
+            @if (Count(kind) > 0)
+            {
+                <span class="tag ok">接続済み@(Count(kind) > 1 ? $" {Count(kind)}件" : "")</span>
+            }
+            else if (proLockable && !D.CanAdd)
+            {
+                <span class="tag pro">Pro</span>
+            }
+        </div>
+    }
+
+    void ProLock(string label)
+    {
+        <div class="dashed">
+            <p class="small"><strong>Free で繋げる連携は@(D.ConnectionLimit)つまでです</strong></p>
+            <p class="tiny muted">いまは@(D.ConnectionCount)つ繋がっています。@label も繋ぐには、管理者に Pro を付けてもらってください。</p>
+        </div>
+    }
+
+    /// <summary>そのソースのフォームの結果 (どのフォームで出たかは form.kind で分ける)</summary>
+    void Alerts(string kind)
+    {
+        var f = Model.Form;
+        if (f is null || f.Kind != kind) return;
+        if (f.Error is { } error)
+        {
+            <div class="note err">@error</div>
+        }
+        if (f.Ok == true)
+        {
+            <div class="note ok">@(f.Disconnected == true ? "接続を解除しました。" : "接続しました。")</div>
+        }
+    }
+
+    /// <summary>接続済みの一覧。1 ソースに複数持てるので「見出し / 補足 / 解除」の同じ行を並べる</summary>
+    void ConnectionList(string kind)
+    {
+        if (Count(kind) == 0) return;
+        <ul class="conns">
+            @foreach (var c in D.Connections[kind])
+            {
+                <li>
+                    <span class="name">@c.Detail</span>
+                    @if (!string.IsNullOrEmpty(c.Sub))
+                    {
+                        <span class="tiny muted">@c.Sub</span>
+                    }
+                    <span class="tiny faint nums"><time data-local="datetime" data-ts="@c.UpdatedAt">@Ui.JaDateTime(c.UpdatedAt)</time></span>
+                    <div class="grow"></div>
+                    <form method="POST" action="?/disconnect">
+                        <input type="hidden" name="kind" value="@kind" />
+                        <input type="hidden" name="id" value="@c.Id" />
+                        <button type="submit" class="danger mini">解除</button>
+                    </form>
+                </li>
+            }
+        </ul>
+    }
+}
+@*
+	接続のフォームは data-submitting で送る。トークンを外部 API で確かめるので数秒かかり、
+	押しても画面が変わらないと二度押しされる。解除と要望は一瞬で終わるので素の POST のまま。
+	data-connect-seen: 描いた後に app.js が /connect/seen を叩く (load で記録すると先読みでも入る)
+*@
+<div class="p-connect stack" data-connect-seen>
+	<div class="head">
+		<div class="grow">
+			<h1>連携の設定</h1>
+			<p class="small muted">
+				繋いだサービスの活動時刻から稼働表を作ります。<strong>1つでも繋げば作れます。</strong>
+				複数繋ぐほど活動の空白が埋まり、休憩の誤判定が減ります@(Model.Chrome.Limited && D.Plan != "pro" ? $"（Free で繋げるのは{D.ConnectionLimit}つまでです）" : "")。
+			</p>
+		</div>
+@if (Model.Chrome.Limited)
+{
+		<span class="tag @(D.Plan == "pro" ? "pro" : "")">@(D.Plan == "pro" ? "Pro" : "Free")</span>
+}
+	</div>
+
+	@* 承認が要るかどうかを、カードを開く前に見せる (会社のアカウントで来た人が Slack・GitHub で詰まって帰らないように) *@
+	<section class="dashed guide">
+		<h2>会社のアカウントで使う場合</h2>
+		<div class="two">
+			<div>
+				<p class="small"><strong>個人設定のキーだけで繋げます</strong></p>
+				<p class="tiny muted">
+					自分で発行したキーを貼るだけなので、<strong>管理者の承認は要りません。</strong>
+				</p>
+				<div class="jump tiny">
+					<a href="#gitlab">GitLab</a>
+					<a href="#backlog">Backlog</a>
+					<a href="#redmine">Redmine</a>
+					<a href="#openproject">OpenProject</a>
+					<a href="#plane">Plane</a>
+				</div>
+			</div>
+			<div>
+				<p class="small"><strong>組織の設定によっては承認になります</strong></p>
+				<p class="tiny muted">
+					アプリのインストールや認可を組織側が制限している場合、承認待ちになります。
+					<strong>Slack は承認待ちになっても、内部アプリを自作する手順なら繋げます。</strong>
+				</p>
+				<div class="jump tiny">
+					<a href="#slack">Slack</a>
+					<a href="#github">GitHub</a>
+					<a href="#jira">Jira</a>
+					<a href="#google">Google ドライブ</a>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<!-- ========== Slack ========== -->
+	<section id="slack" class="panel body src">
+		@{ Shead(SourceKind.Slack, "S", "Slack", "自分の投稿時刻", false); }
+		@{ Alerts(SourceKind.Slack); QueryAlerts("slack", SlackErrors); ConnectionList(SourceKind.Slack); }
+
+@if (D.SlackOAuthReady && D.CanAdd)
+{
+		@* OAuth (配布アプリ) が近道。承認制のワークスペース向けに内部アプリを自作する手順も下に残す (0001) *@
+		<div>
+			<a href="/connect/slack/install" class="button">Slack に接続する</a>
+		</div>
+		<p class="tiny muted">
+			認可画面でワークスペースを選んで「許可する」だけで繋がります。要求する権限は
+			<code>search:read</code>（自分の検索）ひとつです。
+			ワークスペースの設定によっては管理者の承認待ちになります。その場合は下の手動の手順なら
+			すぐ繋げることがあります（内部アプリは承認の対象外のため）。
+		</p>
+}
+
+		<details class="fold" open="@(Count(SourceKind.Slack) == 0 && !D.SlackOAuthReady)">
+			<summary>@(D.SlackOAuthReady ? "手動で接続する（自分のワークスペースにアプリを作る）" : Count(SourceKind.Slack) > 0 ? "別のワークスペースを追加する" : "接続手順（1〜2分）")</summary>
+			<div class="inner">
+				<ol class="steps small">
+					<li>
+						<a href="@D.SlackAppCreateUrl" target="_blank" rel="noopener noreferrer"><strong>worklog アプリを作成する</strong></a>
+						を開きます（新しいタブ）。設定はこちらで入力済みです。
+					</li>
+					<li>
+						<strong>Step 1 of 2</strong>: 稼働表を作りたいワークスペースを選んで
+						<strong>Next</strong>。<br />
+						<strong>Step 2 of 2</strong>: 内容を確認して <strong>Create and Install</strong>。
+						<div class="note warn">
+							<div>
+								<strong>ここで「Installation was not completed」と赤く出ますが、正常です。</strong>
+								アプリの作成自体は成功しているので、
+								<a href="https://api.slack.com/apps" target="_blank" rel="noopener noreferrer">アプリ一覧</a>
+								を再読み込みして <strong>worklog</strong> を開いてください。
+								<p class="tiny muted">
+									worklog は bot を持たない（ユーザー権限の <code>search:read</code> だけの）アプリなので、
+									Slack の「作成とインストールを一度に行う」導線がインストールする対象を見つけられず、
+									失敗として表示されます。
+								</p>
+							</div>
+						</div>
+					</li>
+					<li>
+						左メニューの <strong>OAuth &amp; Permissions</strong> を開きます。
+						<div class="note err">
+							<div>
+								ページ上部の <strong>token rotation</strong> の <strong>Opt In</strong> は
+								<strong>押さないでください。</strong>
+								<code>Recommended</code> と書かれていますが、有効にするとトークンが短時間で失効するようになり、
+								worklog の連携が切れます。その下の <strong>PKCE</strong> も不要です。
+							</div>
+						</div>
+					</li>
+					<li>
+						<strong>Install to （ワークスペース名）</strong> を押し、同意画面で
+						<strong>Allow</strong>。
+						<p class="tiny muted">
+							要求する権限は <code>search:read</code>（自分の検索）ひとつだけです。
+							トークンはインストールの結果として発行されるので、この手順は省けません。
+						</p>
+					</li>
+					<li>
+						同じページに出てくる <strong>User OAuth Token</strong>（<code>xoxp-</code> で始まる）を
+						コピーして、下の欄に貼り付けます。
+						<p class="tiny muted">
+							Bot User OAuth Token（<code>xoxb-</code>）ではありません。検索 API はユーザートークン専用です。
+						</p>
+					</li>
+				</ol>
+
+				<form method="POST" action="?/slack" class="stack tight" data-submitting>
+					<label class="field">
+						<span class="lab">User OAuth Token</span>
+						<input type="password" name="token" required autocomplete="off" placeholder="xoxp-..." class="mono" />
+					</label>
+					<div><button type="submit">保存して接続</button></div>
+				</form>
+
+				<p class="tiny muted">
+					<strong>インストールが管理者承認待ちになった場合:</strong>
+					ワークスペースが「すべてのアプリに管理者承認を必須」に設定されています。承認を依頼する際は
+					「稼働報告の作成用」「読み取り専用」「スコープは <code>search:read</code> ひとつ」と伝えてください。
+				</p>
+			</div>
+		</details>
+	</section>
+
+	<!-- ========== GitHub ========== -->
+	<section id="github" class="panel body src">
+		@{ Shead(SourceKind.Github, "G", "GitHub", "コミット時刻"); }
+		@{ Alerts(SourceKind.Github); QueryAlerts("github", GithubErrors); ConnectionList(SourceKind.Github); }
+
+@if (!D.CanAdd)
+{
+		ProLock("GitHub");
+}
+else if (!D.GithubAppReady)
+{
+		<div class="note warn"><span>GitHub App が未設定のため、いまは接続できません。</span></div>
+}
+else
+{
+	@if (Count(SourceKind.Github) == 0)
+	{
+		<p class="small muted">
+			worklog の GitHub App をインストールすると接続できます。トークンの発行やコピペは不要です。
+			<strong>インストール時に対象のリポジトリを自分で選べます。</strong>
+		</p>
+		<p class="tiny muted">
+			要求する権限はコンテンツとメタデータの<strong>読み取りのみ</strong>です。
+			ログイン時の GitHub 認可とは別のアプリなので、ログイン側の権限は増えません。
+		</p>
+	}
+		<div>
+			<a href="/connect/github/install" class="button">@(Count(SourceKind.Github) > 0 ? "別のアカウント / org に追加する" : "GitHub App をインストールする")</a>
+		</div>
+		<p class="tiny muted">
+			<strong>GitHub だけだと実働は実際よりかなり短く出ます。</strong>
+			コミットは作業の区切りに打つ点の記録なので、あいだの時間が休憩として抜けるためです。
+			チャットや課題管理と併せて繋ぐと埋まります。
+		</p>
+		<p class="tiny muted">
+			コミットは author の日時と committer の日時の<strong>両方</strong>を活動として数えます。
+			rebase や amend をした場合、書いた時刻と入れ直した時刻のどちらも実際に作業していた時刻なので、
+			片方だけにすると稼働が落ちます。
+		</p>
+}
+	</section>
+
+	<!-- ========== GitLab ========== -->
+	<section id="gitlab" class="panel body src">
+		@{ Shead(SourceKind.Gitlab, "GL", "GitLab", "本人の活動イベント"); }
+		@{ Alerts(SourceKind.Gitlab); ConnectionList(SourceKind.Gitlab); }
+
+@if (!D.CanAdd)
+{
+		ProLock("GitLab");
+}
+else
+{
+		<details class="fold" open="@(Count(SourceKind.Gitlab) == 0)">
+			<summary>@(Count(SourceKind.Gitlab) > 0 ? "別のインスタンスを追加する" : "接続する")</summary>
+			<div class="inner">
+				<p class="small muted">
+					ユーザー設定 → アクセストークンでトークンを発行してください。個人に紐づくので管理者の承認は不要です。
+					自ホストの場合はインスタンス URL を変更してください。
+				</p>
+				<div class="dashed">
+					<p class="tiny"><strong>スコープは <code>read_user</code> だけで稼働表を作れます。</strong></p>
+					<p class="tiny muted">
+						<code>read_api</code> も付けると、稼働表の「作業の材料」にプロジェクト名が出ます。
+						ただし <code>read_api</code> は<strong>すべてのグループとプロジェクトへの読み取り</strong>を含むので、
+						広く渡したくなければ <code>read_user</code> のままで構いません（時間の集計は変わりません）。
+					</p>
+				</div>
+				<form method="POST" action="?/gitlab" class="stack tight" data-submitting>
+					<label class="field">
+						<span class="lab">インスタンス URL</span>
+						<input type="text" name="url" value="https://gitlab.com" placeholder="https://gitlab.com" />
+					</label>
+					<label class="field">
+						<span class="lab">アクセストークン</span>
+						<input type="password" name="token" required autocomplete="off" placeholder="glpat-..." class="mono" />
+					</label>
+					<div><button type="submit">保存して接続</button></div>
+				</form>
+			</div>
+		</details>
+}
+	</section>
+
+	<!-- ========== Backlog ========== -->
+	<section id="backlog" class="panel body src">
+		@{ Shead(SourceKind.Backlog, "B", "Backlog", "課題コメント・更新などの行動履歴"); }
+		@{ Alerts(SourceKind.Backlog); ConnectionList(SourceKind.Backlog); }
+
+@if (!D.CanAdd)
+{
+		ProLock("Backlog");
+}
+else
+{
+		<details class="fold" open="@(Count(SourceKind.Backlog) == 0)">
+			<summary>@(Count(SourceKind.Backlog) > 0 ? "別のスペースを追加する" : "接続する")</summary>
+			<div class="inner">
+				<p class="small muted">
+					Backlog の「個人設定 → API」で発行した API キーを使います。個人に紐づくキーなので管理者の承認は不要です。
+				</p>
+				<form method="POST" action="?/backlog" class="stack tight" data-submitting>
+					<label class="field">
+						<span class="lab">スペース</span>
+						<input type="text" name="space" required value="" placeholder="example.backlog.com または example" />
+					</label>
+					<label class="field">
+						<span class="lab">API キー</span>
+						<input type="password" name="apiKey" required autocomplete="off" class="mono" />
+					</label>
+					<div><button type="submit">保存して接続</button></div>
+				</form>
+			</div>
+		</details>
+}
+	</section>
+
+	<!-- ========== Jira ========== -->
+	<section id="jira" class="panel body src">
+		@{ Shead(SourceKind.Jira, "J", "Jira", "課題の変更履歴"); }
+		@{ Alerts(SourceKind.Jira); QueryAlerts("jira", JiraErrors); ConnectionList(SourceKind.Jira); }
+
+@if (!D.CanAdd)
+{
+		ProLock("Jira");
+}
+else
+{
+	@if (D.JiraOAuthReady)
+	{
+		<p class="small muted">
+			Atlassian で認可すると接続できます。トークンの発行やコピペは不要です。
+			<strong>認可はサイトごとに1回</strong>です。複数のサイトを使っている場合は、
+			戻ってきてからもう一度押すと追加できます（既存の接続は消えません）。
+		</p>
+		<p class="tiny muted">
+			要求する権限は課題とユーザー情報の<strong>読み取りのみ</strong>です。
+			取得できるのは<strong>自分が担当者または報告者の課題への操作だけ</strong>で、
+			読み取るのは変更履歴（いつ・どの項目を変えたか）です。<strong>コメントの本文は取得しません</strong>。
+		</p>
+		<div>
+			<a href="/connect/jira/install" class="button">@(Count(SourceKind.Jira) > 0 ? "サイトを追加・変更する" : "Atlassian で認可する")</a>
+		</div>
+	}
+
+		<details class="fold" open="@(Count(SourceKind.Jira) == 0 && !D.JiraOAuthReady)">
+			<summary>@(D.JiraOAuthReady ? "Data Center / Server を使っている場合（API トークン）" : Count(SourceKind.Jira) > 0 ? "別のサイトを追加する" : "接続する")</summary>
+			<div class="inner">
+				<p class="small muted">
+					自ホストの Jira（Data Center / Server）は Atlassian の認可に対応していないので、
+					<a href="https://id.atlassian.com/manage-profile/security/api-tokens" target="_blank" rel="noopener noreferrer">API トークン</a>
+					を発行して、ログインに使っているメールアドレスと一緒に入力してください。
+				</p>
+				<p class="tiny muted">
+					取得できるのは<strong>自分が担当者または報告者の課題への操作だけ</strong>です。
+					また、読み取るのは変更履歴（いつ・どの項目を変えたか）で、<strong>コメントの本文は取得しません</strong>。
+				</p>
+				<form method="POST" action="?/jira" class="stack tight" data-submitting>
+					<label class="field">
+						<span class="lab">サイトの URL</span>
+						<input type="text" name="url" required placeholder="https://example.atlassian.net" />
+					</label>
+					<label class="field">
+						<span class="lab">メールアドレス（Atlassian アカウント）</span>
+						<input type="email" name="email" required autocomplete="off" />
+					</label>
+					<label class="field">
+						<span class="lab">API トークン</span>
+						<input type="password" name="apiToken" required autocomplete="off" class="mono" />
+					</label>
+					<label class="field">
+						<span class="lab">プロジェクトキーで絞り込む（任意・カンマ区切り）</span>
+						<input type="text" name="projects" value="" placeholder="ABC, DEF" />
+					</label>
+					<div><button type="submit">保存して接続</button></div>
+				</form>
+			</div>
+		</details>
+}
+	</section>
+
+	<!-- ========== OpenProject ========== -->
+	<section id="openproject" class="panel body src">
+		@{ Shead(SourceKind.OpenProject, "OP", "OpenProject", "work package のコメント・更新"); }
+		@{ Alerts(SourceKind.OpenProject); ConnectionList(SourceKind.OpenProject); }
+
+@if (!D.CanAdd)
+{
+		ProLock("OpenProject");
+}
+else
+{
+		<details class="fold" open="@(Count(SourceKind.OpenProject) == 0)">
+			<summary>@(Count(SourceKind.OpenProject) > 0 ? "別のインスタンスを追加する" : "接続する")</summary>
+			<div class="inner">
+				<p class="small muted">
+					アカウントページで発行した API キーを使います。取得できるのは自分が author / assignee の
+					work package への活動だけです（他人の work package へのコメントは対象外）。
+				</p>
+				<form method="POST" action="?/openproject" class="stack tight" data-submitting>
+					<label class="field">
+						<span class="lab">インスタンス URL</span>
+						<input type="text" name="url" required value="" placeholder="https://example.openproject.com" />
+					</label>
+					<label class="field">
+						<span class="lab">API キー</span>
+						<input type="password" name="apiKey" required autocomplete="off" class="mono" />
+					</label>
+					<label class="field">
+						<span class="lab">プロジェクト識別子で絞り込む（任意・カンマ区切り）</span>
+						<input type="text" name="projects" value="" placeholder="my-project" />
+					</label>
+					<div><button type="submit">保存して接続</button></div>
+				</form>
+			</div>
+		</details>
+}
+	</section>
+
+	<!-- ========== Redmine ========== -->
+	<section id="redmine" class="panel body src">
+		@{ Shead(SourceKind.Redmine, "R", "Redmine", "チケットの更新履歴"); }
+		@{ Alerts(SourceKind.Redmine); ConnectionList(SourceKind.Redmine); }
+
+@if (!D.CanAdd)
+{
+		ProLock("Redmine");
+}
+else
+{
+		<details class="fold" open="@(Count(SourceKind.Redmine) == 0)">
+			<summary>@(Count(SourceKind.Redmine) > 0 ? "別のインスタンスを追加する" : "接続する")</summary>
+			<div class="inner">
+				<p class="small muted">
+					個人設定ページの右側に表示される API アクセスキーを使います。個人に紐づくので管理者の承認は不要です。取得できるのは自分が作成者または担当者のチケットへの操作だけです。
+				</p>
+				<form method="POST" action="?/redmine" class="stack tight" data-submitting>
+					<label class="field">
+						<span class="lab">インスタンス URL</span>
+						<input type="text" name="url" required value="" placeholder="https://redmine.example.com" />
+					</label>
+					<label class="field">
+						<span class="lab">API キー</span>
+						<input type="password" name="apiKey" required autocomplete="off" class="mono" />
+					</label>
+					<label class="field">
+						<span class="lab">プロジェクト識別子で絞り込む（任意・カンマ区切り）</span>
+						<input type="text" name="projects" value="" placeholder="my-project" />
+					</label>
+					<div><button type="submit">保存して接続</button></div>
+				</form>
+			</div>
+		</details>
+}
+	</section>
+
+	<!-- ========== Plane ========== -->
+	<section id="plane" class="panel body src">
+		@{ Shead(SourceKind.Plane, "P", "Plane", "作業項目の更新・コメント・作業時間"); }
+		@{ Alerts(SourceKind.Plane); ConnectionList(SourceKind.Plane); }
+
+@if (!D.CanAdd)
+{
+		ProLock("Plane");
+}
+else
+{
+		<details class="fold" open="@(Count(SourceKind.Plane) == 0)">
+			<summary>@(Count(SourceKind.Plane) > 0 ? "別のワークスペースを追加する" : "接続する")</summary>
+			<div class="inner">
+				<p class="small muted">
+					プロフィール設定の「Personal Access Tokens」で発行したキーを使います。個人に紐づくので管理者の承認は不要です。取得できるのは自分が作成者または担当者の作業項目への操作だけです。
+				</p>
+				<form method="POST" action="?/plane" class="stack tight" data-submitting>
+					<label class="field">
+						<span class="lab">インスタンス URL（Plane Cloud なら https://app.plane.so）</span>
+						<input type="text" name="url" required value="" placeholder="https://plane.example.com" />
+					</label>
+					<label class="field">
+						<span class="lab">ワークスペースの slug（URL の最初の部分。画面の URL を上に貼れば空でよい）</span>
+						<input type="text" name="workspace" value="" placeholder="my-team" />
+					</label>
+					<label class="field">
+						<span class="lab">API キー</span>
+						<input type="password" name="apiKey" required autocomplete="off" class="mono" />
+					</label>
+					<label class="field">
+						<span class="lab">プロジェクト識別子で絞り込む（任意・カンマ区切り）</span>
+						<input type="text" name="projects" value="" placeholder="WEB, API" />
+					</label>
+					<div><button type="submit">保存して接続</button></div>
+				</form>
+			</div>
+		</details>
+}
+	</section>
+
+	<!-- ========== Google ドライブ ========== -->
+	<section id="google" class="panel body src">
+		@{ Shead(SourceKind.Google, "D", "Google ドライブ", "ドキュメントを編集した時刻"); }
+		@{ Alerts(SourceKind.Google); QueryAlerts("google", GoogleErrors); ConnectionList(SourceKind.Google); }
+
+@if (!D.CanAdd)
+{
+		ProLock("Google ドライブ");
+}
+else if (D.GoogleOAuthReady)
+{
+		<p class="small muted">
+			議事録や設計書を書いている時間は、コミットにもチャットにも残りません。
+			<strong>資料を書く仕事が多い人ほど、ここを繋ぐと稼働表が埋まります。</strong>
+		</p>
+		@* 審査前であることは隠さない。認可の途中で赤い警告が出るので「正常です」と先に言う *@
+		<div class="note warn">
+			<div>
+				<p class="small">
+					認可の途中で<strong>「このアプリは Google で確認されていません」</strong>と表示されます。
+					<strong>そのまま進めて問題ありません</strong>（詳細 →
+					「worklog（安全ではないページ）に移動」）。
+				</p>
+				<p class="tiny muted">
+					Google の審査（年次の有料監査）を通していないためです。要求する権限は下記のとおり読み取りのみで、
+					ファイルの中身は取得しません。
+				</p>
+			</div>
+		</div>
+		<p class="tiny muted">
+			要求する権限は<strong>読み取りのみ</strong>で、<strong>ファイルの中身を読める権限は要求していません</strong>。取得するのはファイル名と、自分が編集した時刻だけです。
+		</p>
+		<div>
+			<a href="/connect/google/install" class="button">@(Count(SourceKind.Google) > 0 ? "繋ぎ直す" : "Google で認可する")</a>
+		</div>
+}
+else
+{
+		<p class="small muted">準備中です。Google ドライブの連携は個別にご案内しています。</p>
+}
+	</section>
+
+	@* 「使いたいサービスが無い」と気づくのはこの画面なので、受け口もここに置く *@
+	<section class="panel body">
+		<h2>繋ぎたいサービスがありませんか？</h2>
+		<p class="small muted">
+			使っているツールが一覧に無い場合は書いてください。要望の多いものから追加を検討します。
+		</p>
+
+@if (Model.Form?.RequestError is { Length: > 0 } requestError)
+{
+		<div class="note err"><span>@requestError</span></div>
+}
+@if (Model.Form?.Requested == true)
+{
+		<div class="note ok"><span>ありがとうございます。受け取りました。</span></div>
+}
+
+		<form method="POST" action="?/sourceRequest" class="cluster end">
+			<label class="field grow">
+				<span class="lab">サービス名（一言でも構いません）</span>
+				<input type="text" name="body" required maxlength="@D.MaxRequestLength" placeholder="例: Jira / Notion / GitLab / Google Chat" />
+			</label>
+			<button type="submit" class="outline">送る</button>
+		</form>
+	</section>
+
+	<p class="tiny muted">
+		<strong>トークン・API キーの取り扱い:</strong> すべて暗号化して保存し、稼働表の生成時にのみ復号します。
+		画面に再表示することはありません。いつでも接続解除で削除できます。
+	</p>
+</div>

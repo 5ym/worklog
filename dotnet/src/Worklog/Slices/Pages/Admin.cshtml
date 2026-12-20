@@ -1,0 +1,248 @@
+@inherits RazorSlice<AdminModel>
+@implements IUsesLayout<Layout, LayoutModel>
+@functions {
+    public LayoutModel LayoutModel => new(Model.Chrome, "管理 — worklog") { NoIndex = true };
+}
+@{
+    var f = Model.Overview.Funnel;
+    (string Label, long N)[] funnelRows =
+    [
+        ("登録した", f.Users),
+        ("1つ以上連携した", f.Connected),
+        ("稼働表を生成した", f.Generated),
+        ("活動が1件以上あった", f.WithEvents),
+    ];
+    var form = Model.Form;
+}
+<div class="p-admin stack">
+	<div class="head">
+		<div class="grow">
+			<h1>管理</h1>
+			<p class="small muted">
+				要望と利用状況。<strong>資格情報は表示しません</strong>（復号する経路もありません）。
+			</p>
+		</div>
+		@* いま制限が効いているかの表示。切り替えはここからできない (意図的) *@
+		<div class="flag panel">
+			<div class="tiny muted">プラン制限</div>
+@if (Model.EnforcePlanLimits)
+{
+			<div class="val">適用中</div>
+}
+else
+{
+			<div class="val early">未適用（全員が全期間・全ソース）</div>
+}
+			<div class="tiny faint">切り替えは環境変数 <code>ENFORCE_PLAN_LIMITS</code></div>
+		</div>
+	</div>
+
+	<!-- 概要 -->
+	<div class="stats">
+		<div class="panel">
+			<div class="tiny muted">ユーザー</div>
+			<div class="big nums">@Model.Overview.Users</div>
+		</div>
+		<div class="panel">
+			<div class="tiny muted">Pro</div>
+			<div class="big nums">@Model.Overview.Pro</div>
+		</div>
+		<div class="panel">
+			<div class="tiny muted">既定を保存した人</div>
+			<div class="big nums">@Model.Overview.SettingsSaved</div>
+		</div>
+	</div>
+
+	@* 到達率。一番見たいのは「生成した」と「活動があった」の差 *@
+	<section class="panel body">
+		<h2>到達率</h2>
+		@* 列は 名前 / 人数 / 割合 の3つから増やさない (e2e が表の行として読んでいる)。棒は名前のセルの地に敷く *@
+		<table class="funnel">
+			<tbody>
+@foreach (var row in funnelRows)
+{
+				<tr>
+					<td class="lbl" style="--p:@(Model.Pct(row.N))%">@row.Label</td>
+					<td class="num strong">@row.N</td>
+					<td class="num tiny muted">@(Model.Pct(row.N))%</td>
+				</tr>
+}
+			</tbody>
+		</table>
+		<p class="tiny muted">
+			生成の総回数 @f.Runs（同じ人の再計算も含む）。
+			生成したのに活動が0件の人が多いなら、宣伝より先に連携の説明か推定の精度を直す。
+		</p>
+	</section>
+
+	<section class="panel body">
+		<h2>接続されているソース</h2>
+@if (Model.Overview.Connections.Count == 0)
+{
+		<p class="small muted">まだありません。</p>
+}
+else
+{
+		<div class="cluster">
+@foreach (var c in Model.Overview.Connections)
+{
+			<span class="tag info nums">@c.Kind: @c.N</span>
+}
+		</div>
+}
+	</section>
+
+	<!-- 要望 -->
+	<section class="panel body">
+		<h2>繋ぎたいサービスの要望</h2>
+		<p class="tiny muted">
+			対応が済んだものは消す。<strong>残っている＝未対応</strong>という状態にしておく。
+		</p>
+@if (form?.Str("requestError") is { Length: > 0 } requestError)
+{
+		<div class="note err"><span>@requestError</span></div>
+}
+@if (form?.Flag("requestDeleted") == true)
+{
+		<div class="note ok"><span>要望を消しました。</span></div>
+}
+@if (Model.Requests.Count == 0)
+{
+		<p class="small muted">まだ届いていません。</p>
+}
+else
+{
+		<div class="scroll-x">
+			<table class="zebra">
+				<thead>
+					<tr><th>内容</th><th>接続済み</th><th>送信者</th><th>日時</th><th></th></tr>
+				</thead>
+				<tbody>
+@foreach (var r in Model.Requests)
+{
+					<tr>
+						<td class="body-cell">@r.Body</td>
+						<td class="tiny">@(r.Connected.Length > 0 ? r.Connected : "—")</td>
+						<td class="tiny">@(r.Email ?? "—")</td>
+						<td class="tiny nowrap nums"><time data-local="datetime" data-ts="@r.CreatedAt">@Ui.JaDateTime(r.CreatedAt)</time></td>
+						<td>
+							@* 取り消せないので確認を挟む (要望は本人にしか書けないもので、再取得できない) *@
+							<form method="POST" action="?/deleteRequest" data-confirm="この要望を消しますか？（元に戻せません）">
+								<input type="hidden" name="id" value="@r.Id" />
+								<button type="submit" class="danger mini">対応済み</button>
+							</form>
+						</td>
+					</tr>
+}
+				</tbody>
+			</table>
+		</div>
+}
+	</section>
+
+	<!-- paywall -->
+	<section class="panel body">
+		<h2>対象外の月を作ろうとした回数</h2>
+		<p class="tiny muted">
+			Free の境界（今月＋先月）より前の月を開こうとした記録。
+			<code>enforced=0</code> は制限を適用せずに通したもの。
+		</p>
+@if (Model.Paywall.Count == 0)
+{
+		<p class="small muted">まだありません。</p>
+}
+else
+{
+		<div class="cluster">
+@foreach (var p in Model.Paywall)
+{
+			<span class="tag nums">
+				@p.Month: @(p.N)@(p.Enforced != 0 ? "" : "（記録のみ）")
+			</span>
+}
+		</div>
+}
+	</section>
+
+	<!-- 推定パラメータ -->
+	<section class="panel body">
+		<h2>推定パラメータの分布</h2>
+		<p class="tiny muted">
+			既定値（休憩@(Defaults.BreakMinutes)分 / バッファ@(Defaults.PerMsgMinutes)分）の妥当性を見る。設定に触っていない人は行が無い＝既定のまま。
+			<strong>自動で既定値には反映しない</strong>（decisions/0007）。
+		</p>
+@if (Model.Settings.Count == 0)
+{
+		<p class="small muted">まだ誰も保存していません。</p>
+}
+else
+{
+		<div class="cluster">
+@foreach (var s in Model.Settings)
+{
+			<span class="tag nums">
+				休憩@(s.BreakMinutes)分 / バッファ@(s.PerMsg)分: @(s.N)人
+			</span>
+}
+		</div>
+}
+	</section>
+
+	<!-- ユーザー -->
+	<section class="panel body">
+		<h2>最近のユーザー</h2>
+
+@if (form?.Str("roleError") is { Length: > 0 } roleError)
+{
+		<div class="note err"><span>@roleError</span></div>
+}
+@if (form?.Flag("roleChanged") == true)
+{
+		<div class="note ok">
+			<span>@(form.Flag("granted") ? "管理者にしました。" : "管理者権限を外しました。")</span>
+		</div>
+}
+
+		<div class="scroll-x">
+			<table class="zebra">
+				<thead>
+					<tr>
+						<th>メール</th><th>login</th><th>ログイン</th><th>プラン</th><th>接続</th><th>登録</th><th>管理者</th>
+					</tr>
+				</thead>
+				<tbody>
+@foreach (var u in Model.Users)
+{
+					<tr>
+						<td class="tiny">@(u.Email ?? "—")</td>
+						<td class="tiny">@(u.Login ?? "—")</td>
+						@* 何で入っているか。GitHub と Google が同じ人に紐づいたかがここで分かる *@
+						<td class="tiny">@(u.Providers ?? "—")</td>
+						<td class="tiny">@u.Plan</td>
+						<td class="tiny">@(u.Kinds ?? "—")</td>
+						<td class="tiny nowrap nums"><time data-local="datetime" data-ts="@u.CreatedAt">@Ui.JaDateTime(u.CreatedAt)</time></td>
+						<td class="nowrap">
+@if (Model.Allowlisted(u.Login, u.Email))
+{
+							<span class="tag">環境変数</span>
+}
+else if (u.Id == Model.SelfId)
+{
+							<span class="tag">自分</span>
+}
+else
+{
+							<form method="POST" action="?/role">
+								<input type="hidden" name="userId" value="@u.Id" />
+								<input type="hidden" name="grant" value="@(u.IsAdmin != 0 ? "0" : "1")" />
+								<button type="submit" class="mini @(u.IsAdmin != 0 ? "danger" : "outline")">@(u.IsAdmin != 0 ? "外す" : "管理者にする")</button>
+							</form>
+}
+						</td>
+					</tr>
+}
+				</tbody>
+			</table>
+		</div>
+	</section>
+</div>

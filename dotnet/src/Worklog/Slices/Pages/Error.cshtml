@@ -1,0 +1,31 @@
+@inherits RazorSlice<ErrorModel>
+@implements IUsesLayout<Layout, LayoutModel>
+@functions {
+    string PageTitle => Model.Status == 404 ? "ページが見つかりません" : "エラーが発生しました";
+    public LayoutModel LayoutModel => new(Model.Chrome, $"{PageTitle} — worklog") { NoIndex = true };
+}
+<div class="p-error"><div class="box">
+	<p class="code mono faint">@Model.Status</p>
+	<h1>@PageTitle</h1>
+@if (!string.IsNullOrEmpty(Model.Message))
+{
+	<div class="note err"><span>@Model.Message</span></div>
+}
+@if (Model.Status == 404)
+{
+	<p class="small muted">URL が変わったか、削除された可能性があります。</p>
+}
+else
+{
+	<p class="small muted">
+		時間をおいて試しても直らない場合は、連携の設定を確認してください。トークンが失効していることがあります。
+	</p>
+}
+	<div class="cluster">
+		<a href="/" class="button">トップへ</a>
+@if (Model.Status != 404)
+{
+		<a href="/connect" class="button outline">連携の設定</a>
+}
+	</div>
+</div></div>

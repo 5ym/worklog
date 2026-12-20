@@ -1,4 +1,5 @@
 using System.Text.Encodings.Web;
+using System.Text.Unicode;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -6,6 +7,7 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 using Worklog.Data;
 using Worklog.Server;
 using Worklog.Server.Pages;
+using Worklog.Slices;
 using Worklog.Sources;
 
 namespace Worklog;
@@ -47,6 +49,8 @@ public static partial class App
             AutomaticDecompression = System.Net.DecompressionMethods.All,
         })
         { Timeout = Timeout.InfiniteTimeSpan });
+        // 既定の HtmlEncoder は ASCII の外を全部 &#x..; にする。日本語はそのまま出す (< > & " は変わらず逃がす)
+        builder.Services.AddSingleton(HtmlEncoder.Create(UnicodeRanges.All));
         builder.Services.AddSingleton<Notify>();
         builder.Services.AddSingleton<Auth>();
         builder.Services.AddSingleton<Account>();
@@ -77,7 +81,7 @@ public static partial class App
         builder.Services.AddSingleton<PlaneFetcher>();
         builder.Services.AddSingleton<PlaneSource>();
         builder.Services.AddSingleton<GoogleSource>();
-        builder.Services.AddSingleton<Connections>();
+        builder.Services.AddSingleton<Worklog.Sources.Connections>();
         builder.Services.AddSingleton<Reports>();
         builder.Services.AddSingleton<ConnectPage>();
         builder.Services.AddSingleton<ReportPage>();
@@ -88,11 +92,13 @@ public static partial class App
 
         var app = builder.Build();
         app.Use(SecurityHeaders);
+        app.UseAssets();
         var hooks = app.Services.GetRequiredService<Hooks>();
         app.Use(hooks.Invoke);
         MapHealth(app);
         app.MapServerEndpoints();
         app.MapSourceEndpoints();
+        app.MapPages();
         app.Lifetime.ApplicationStarted.Register(() => LogListening(app));
         return app;
     }

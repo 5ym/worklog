@@ -35,3 +35,7 @@ compose.override.yml
 # .NET (dotnet/)
 bin/
 obj/
+# 画面の JS と CSS は dotnet/src/Worklog/client から bun build で作る
+/dotnet/src/Worklog/wwwroot/app.js
+/dotnet/src/Worklog/wwwroot/app.css
+/dotnet/src/Worklog/wwwroot/pico.css

@@ -1,0 +1,63 @@
+@inherits RazorSlice<NippouOutModel>
+@* 日報の本文 (+page.svelte の {:then body})。集計を待ってから描く *@
+@{
+    var d = Model.Data;
+    var body = await d.Body;
+}
+@foreach (var e in body.SourceErrors)
+{
+	<div class="note warn"><span>@e.Kind: @e.Error</span></div>
+}
+@* 時間切れで途中までのソース。稼働表と同じく、黙って少なく出さない *@
+@foreach (var p in body.Pending)
+{
+	<div class="note warn">
+		<span>
+			<strong>@p.Label</strong> は時間内に取り切れませんでした。
+	@if (p.Total > 0)
+	{
+			<text>作業項目 @p.Total 件のうち @p.Done 件の分だけで作っています。</text>
+	}
+	else
+	{
+			<text>作業項目の一覧を読んでいる途中のため、この日報には入っていません。</text>
+	}
+			残りは裏で取り続けているので、少し（数分）待って開き直すと入ります。
+		</span>
+	</div>
+}
+
+@if (body.Failed is not null)
+{
+	<div class="note err"><span>@body.Failed</span></div>
+}
+else if (body.Text is { } text)
+{
+	@* 行数ぶんの高さにして中でスクロールさせない。長い行は折り返す *@
+	<textarea class="draft" rows="@(text.Split('\n').Length + 1)" readonly data-nippou-text>@text</textarea>
+	<div class="cluster">
+		<button type="button" data-copy="nippou">コピー</button>
+	@if (d.NoteLevel == NoteLevel.Detail)
+	{
+		<a href="@Ui.NippouHref(d.Date, "project")" class="button ghost">案件ごとにまとめる</a>
+	}
+	else
+	{
+		<a href="@Ui.NippouHref(d.Date)" class="button ghost">1件ずつ並べる</a>
+	}
+	</div>
+	<p class="tiny muted">
+		「やったこと」はコミットメッセージ・課題の件名・チャンネル名です。メッセージの本文は取得していません。
+		「明日やること」「所感」は自分で書く欄です。数字は推定なので、出す前に目で確認してください。
+	</p>
+}
+else
+{
+	<div class="panel body">
+		<h2>この日の活動が見つかりませんでした</h2>
+		<p class="small muted">
+			繋いだサービスにこの日の記録がありません。今日の分なら、活動が増えてから開き直してください。
+		</p>
+		<div><a href="/connect" class="button ghost">接続を確認する</a></div>
+	</div>
+}

@@ -1,0 +1,100 @@
+@inherits RazorLayoutSlice<LayoutModel>
+@* 全部の画面の枠 (+layout.svelte と app.html)。ふるまいは app.js が data 属性で受け持つ *@
+@{
+    var c = Model.Chrome;
+    var user = c.User;
+}
+<!doctype html>
+<html lang="ja">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="text-scale" content="scale" />
+		<!-- 稼働のセッションが休憩で区切られる形をそのまま図案にしている -->
+		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+		<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+		<meta name="theme-color" content="#1f2937" />
+		<link rel="stylesheet" href="@Assets.Url("/pico.css")" />
+		<link rel="stylesheet" href="@Assets.Url("/app.css")" />
+		<script type="module" src="@Assets.Url("/app.js")"></script>
+		<title>@Model.Title</title>
+@if (Model.NoIndex)
+{
+		<meta name="robots" content="noindex" />
+}
+@if (Model.Description is { } description)
+{
+		<meta name="description" content="@description" />
+}
+@if (Model.OgTitle is { } ogTitle)
+{
+		<meta property="og:title" content="@ogTitle" />
+		<meta property="og:description" content="@Model.OgDescription" />
+		<meta property="og:type" content="website" />
+}
+	</head>
+	<body>
+<div class="site">
+	<header class="bar noprint">
+		<!-- 上の細い帯。白い画面に1本だけ色を通す -->
+		<div class="band"></div>
+		<nav class="inner">
+			<a href="/" class="logo">
+				<!-- 絵文字は端末ごとに絵が変わるので、favicon.svg と同じ形を直に書く -->
+				<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="currentColor"></rect><rect x="6" y="6" width="20" height="7" rx="3.5" fill="#fff"></rect><rect x="6" y="19" width="13" height="7" rx="3.5" fill="#fff"></rect></svg> worklog</a> <span class="sub">下書き生成</span>
+@if (user is not null && c.IsAdmin)
+{
+			@* 管理リンクは左寄せ (右側は全員が使う並びなので、挟まると位置が変わって押し間違える) *@
+			<a href="/admin" class="button ghost mini" aria-current="@c.Here("/admin")">管理</a>
+}
+			<div class="grow"></div>
+@if (user is not null)
+{
+			<a href="/nippou" class="button ghost" aria-current="@c.Here("/nippou")">日報</a>
+			<a href="/connect" class="button ghost" aria-current="@c.Here("/connect")">連携</a>
+			@* クリックで開く details (フォーカス式だと blur で閉じてログアウトが押せない)。外を押す・Esc で app.js が閉じる *@
+			<details class="who" data-menu>
+				<summary>@(user.DisplayName ?? user.Email ?? "アカウント")</summary>
+				<ul>
+@if (user.Email is not null)
+{
+					<li class="mail">@user.Email</li>
+}
+					<li><a href="/account">アカウント</a></li>
+					@* ボタンは li の直下。li > form > button だと当たり判定が form に付いて押せない *@
+					<li><button type="submit" form="logout-form">ログアウト</button></li>
+				</ul>
+			</details>
+			<form id="logout-form" method="POST" action="/logout" hidden></form>
+}
+else
+{
+			<a href="/nippou" class="button ghost hide-sp" aria-current="@c.Here("/nippou")">日報</a>
+			<a href="/kadouhyou" class="button ghost hide-sp" aria-current="@c.Here("/kadouhyou")">稼働表</a>
+			<a href="/login" class="button">ログイン</a>
+}
+		</nav>
+	</header>
+
+	<main class="inner">
+@await RenderBodyAsync()
+	</main>
+
+	<footer class="foot noprint">
+		<div class="inner">
+			<p class="tiny muted">生成される稼働表は活動ログからの<strong>推定値</strong>です。労務の正式記録ではなく、提出前に本人が確認する下書きとして使ってください。</p>
+			<nav class="tiny">
+				<a href="/terms">利用規約</a>
+				<a href="/privacy">プライバシーポリシー</a>
+			</nav>
+		</div>
+	</footer>
+</div>
+@if (Model.Tail is { } tail)
+{
+	@await FlushAsync()
+	<template data-fill>@await RenderPartialAsync(tail)</template>
+}
+	</body>
+</html>

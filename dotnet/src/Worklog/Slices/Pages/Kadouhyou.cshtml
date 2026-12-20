@@ -1,0 +1,104 @@
+@inherits RazorSlice<PageModel<Worklog.Server.Pages.KadouhyouModel>>
+@implements IUsesLayout<Layout, LayoutModel>
+@functions {
+    public LayoutModel LayoutModel => new(Model.Chrome, "worklog — 先月の稼働表、今から作れます")
+    {
+        Description = "Slack や GitHub の活動ログから、日別の稼働開始・終了・休憩・実働を推定します。常駐エージェントのインストールは不要。先月分の稼働表を今から、無料で作れます。日ごとの行はそのまま日報の下書きになります。",
+        OgTitle = "worklog — 先月の稼働表、今から作れます",
+        OgDescription = "常駐エージェント不要。API ログだけを読んで、過去の月にさかのぼって稼働表の下書きを生成します。",
+    };
+}
+@* 稼働表の LP。検索広告の稼働表グループと、稼働表の記事からの着地先 *@
+<div class="p-kadouhyou">
+<div class="lp">
+	<section class="pitch">
+		<span class="eyebrow">月末の</span>
+		<h1>先月の稼働表、今から作れます</h1>
+		<p class="lead muted">
+			@string.Join("・", Sources.Labels) の API ログを横断して、日別の稼働開始・終了・休憩・実働を推定します。
+			常駐エージェントのインストールは不要で、<strong>過去の月にも遡って生成できます</strong>。
+		</p>
+		@await RenderPartialAsync(Start.Create(new StartModel(Model.Data.Config.Github, Model.Chrome.GoogleLoginReady)))
+	</section>
+
+	@* 繋ぐ前に成果物を見せる。数字は本番と同じ summarize を通しているので、実物と形が違うことはない *@
+	<figure class="preview panel">
+		<figcaption>
+			<span class="dots"><i></i><i></i><i></i></span>
+			こういうものが出ます
+			<span class="tag">サンプル（架空のデータ）</span>
+		</figcaption>
+		<div class="scroll-x">
+			<table class="zebra">
+				<thead>
+					<tr>
+						<th>日付</th>
+						<th>開始</th>
+						<th>終了</th>
+						<th class="num">休憩</th>
+						<th class="num">実働</th>
+						<th>作業の材料</th>
+					</tr>
+				</thead>
+				<tbody>
+@foreach (var s in Model.Data.Sample)
+{
+					<tr>
+						<td class="nowrap nums">@s.Date</td>
+						<td class="nums">@s.Start</td>
+						<td class="nums">@s.End</td>
+						<td class="num">@Dates.FmtHM(s.BreakMin)</td>
+						<td class="num work">@Dates.FmtHM(s.WorkMin)</td>
+						<td class="notes tiny">
+@foreach (var n in s.Notes)
+{
+							<span class="bit">
+								<span class="faint">@Sources.LabelOf(n.Kind)</span>
+								<span>@n.Name</span>
+@if (n.Count > 1)
+{
+								<span class="muted">@(n.Count)件</span>
+}
+							</span>
+}
+						</td>
+					</tr>
+}
+				</tbody>
+			</table>
+		</div>
+	</figure>
+	<p class="tiny muted prose">
+		休憩は「一定時間まったく活動が無かった区間」として推定します。
+		<strong>作業の材料</strong>はコミットメッセージや課題の件名・チャンネル名で、作業内容の欄を書くときの手がかりです。
+		<strong>メッセージの本文は取得しません。</strong>
+	</p>
+
+	<section class="whys">
+		<div>
+			<h2>インストール不要</h2>
+			<p class="small muted">
+				PC に常駐ソフトを入れる必要がありません。客先で監視エージェントを入れられない環境でも使えます。
+			</p>
+		</div>
+		<div>
+			<h2>遡って作れる</h2>
+			<p class="small muted">
+				事前の準備がなくても、すでに残っている API ログから過去の月を再構成します。
+			</p>
+		</div>
+		<div>
+			<h2>テンプレート不要で提出できる</h2>
+			<p class="small muted">
+				整形済みの Excel でそのまま提出できます。常駐先に指定のテンプレートがあるなら、月の全日分をそろえたコピーで貼るだけです。
+			</p>
+		</div>
+		<div>
+			<h2>日報の下書きにもなる</h2>
+			<p class="small muted">
+				日ごとに開始・終了・実働と、その日に動いたリポジトリ・案件・チャンネルが並びます。書き忘れた日の日報も、後から埋められます。
+			</p>
+		</div>
+	</section>
+</div>
+</div>
