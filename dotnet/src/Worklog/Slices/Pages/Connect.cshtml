@@ -38,8 +38,10 @@
     };
 
     // 失敗した接続のフォームに、送られた秘密でない入力を戻す (旧画面は use:enhance で残った)
+    bool Retry(string action) => Model.Posted is not null && Model.Query.ContainsKey("/" + action);
+
     string V(string action, string name, string fallback = "") =>
-        Model.Posted is { } p && Model.Query.ContainsKey("/" + action) && p.TryGetValue(name, out var v) ? v.ToString() : fallback;
+        Retry(action) && Model.Posted!.TryGetValue(name, out var v) ? v.ToString() : fallback;
 
     string? Q(string key) => Model.Query.TryGetValue(key, out var v) && v.Count > 0 && !string.IsNullOrEmpty(v[0]) ? v[0] : null;
 
@@ -198,7 +200,7 @@
 		</p>
 }
 
-		<details class="fold" open="@(Count(SourceKind.Slack) == 0 && !D.SlackOAuthReady)">
+		<details class="fold" open="@(Count(SourceKind.Slack) == 0 && !D.SlackOAuthReady || Retry("slack"))">
 			<summary>@(D.SlackOAuthReady ? "手動で接続する（自分のワークスペースにアプリを作る）" : Count(SourceKind.Slack) > 0 ? "別のワークスペースを追加する" : "接続手順（1〜2分）")</summary>
 			<div class="inner">
 				<ol class="steps small">
@@ -322,7 +324,7 @@ else
 }
 else
 {
-		<details class="fold" open="@(Count(SourceKind.Gitlab) == 0)">
+		<details class="fold" open="@(Count(SourceKind.Gitlab) == 0 || Retry("gitlab"))">
 			<summary>@(Count(SourceKind.Gitlab) > 0 ? "別のインスタンスを追加する" : "接続する")</summary>
 			<div class="inner">
 				<p class="small muted">
@@ -364,7 +366,7 @@ else
 }
 else
 {
-		<details class="fold" open="@(Count(SourceKind.Backlog) == 0)">
+		<details class="fold" open="@(Count(SourceKind.Backlog) == 0 || Retry("backlog"))">
 			<summary>@(Count(SourceKind.Backlog) > 0 ? "別のスペースを追加する" : "接続する")</summary>
 			<div class="inner">
 				<p class="small muted">
@@ -414,7 +416,7 @@ else
 		</div>
 	}
 
-		<details class="fold" open="@(Count(SourceKind.Jira) == 0 && !D.JiraOAuthReady)">
+		<details class="fold" open="@(Count(SourceKind.Jira) == 0 && !D.JiraOAuthReady || Retry("jira"))">
 			<summary>@(D.JiraOAuthReady ? "Data Center / Server を使っている場合（API トークン）" : Count(SourceKind.Jira) > 0 ? "別のサイトを追加する" : "接続する")</summary>
 			<div class="inner">
 				<p class="small muted">
@@ -461,7 +463,7 @@ else
 }
 else
 {
-		<details class="fold" open="@(Count(SourceKind.OpenProject) == 0)">
+		<details class="fold" open="@(Count(SourceKind.OpenProject) == 0 || Retry("openproject"))">
 			<summary>@(Count(SourceKind.OpenProject) > 0 ? "別のインスタンスを追加する" : "接続する")</summary>
 			<div class="inner">
 				<p class="small muted">
@@ -499,7 +501,7 @@ else
 }
 else
 {
-		<details class="fold" open="@(Count(SourceKind.Redmine) == 0)">
+		<details class="fold" open="@(Count(SourceKind.Redmine) == 0 || Retry("redmine"))">
 			<summary>@(Count(SourceKind.Redmine) > 0 ? "別のインスタンスを追加する" : "接続する")</summary>
 			<div class="inner">
 				<p class="small muted">
@@ -536,7 +538,7 @@ else
 }
 else
 {
-		<details class="fold" open="@(Count(SourceKind.Plane) == 0)">
+		<details class="fold" open="@(Count(SourceKind.Plane) == 0 || Retry("plane"))">
 			<summary>@(Count(SourceKind.Plane) > 0 ? "別のワークスペースを追加する" : "接続する")</summary>
 			<div class="inner">
 				<p class="small muted">
