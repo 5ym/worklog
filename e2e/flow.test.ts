@@ -8,10 +8,12 @@ import {
 	startSlackStub,
 	tableRows,
 	text,
-	type App
+	type App,
+	addMonths,
+	currentMonth,
+	previousMonth,
+	SOURCE_LABELS
 } from './helpers';
-import { addMonths, currentMonth, previousMonth } from '../src/lib/worklog/dates';
-import { SOURCE_LABELS } from '../src/lib/sources';
 
 /**
  * 主軸のテスト。ログインから稼働表の中身までを実サーバー越しに確認する。

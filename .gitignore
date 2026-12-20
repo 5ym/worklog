@@ -1,14 +1,5 @@
 node_modules
 
-# Output
-.output
-.vercel
-.netlify
-.wrangler
-/.svelte-kit
-/.svelte-kit-e2e
-/build
-
 # OS
 .DS_Store
 Thumbs.db
@@ -19,12 +10,6 @@ Thumbs.db
 # Env
 .env
 .env.*
-!.env.example
-!.env.test
-
-# Vite
-vite.config.js.timestamp-*
-vite.config.ts.timestamp-*
 
 # SQLite
 /data
@@ -32,11 +17,10 @@ vite.config.ts.timestamp-*
 # compose の構成を各自で上書きしたい場合に使う(compose が自動で読み込む)
 compose.override.yml
 
-# .NET (dotnet/)
+# .NET
 bin/
 obj/
-# 画面の JS と CSS は dotnet/src/Worklog/client から bun build で作る
-/dotnet/src/Worklog/wwwroot/app.js
-/dotnet/src/Worklog/wwwroot/app.css
-/dotnet/src/Worklog/wwwroot/pico.css
-
+# 画面の JS と CSS は src/Worklog/client から bun build で作る
+/src/Worklog/wwwroot/app.js
+/src/Worklog/wwwroot/app.css
+/src/Worklog/wwwroot/pico.css

@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# サーバは .NET (Native AOT、dotnet/)。画面の TS と CSS は Bun で検査・圧縮してから埋め込む (Bun は組む段だけ)。
+# サーバは .NET (Native AOT)。画面の TS と CSS は Bun で検査・圧縮してから埋め込む (Bun は組む段だけ)。
 #
 #   docker build -t worklog .
 #   docker build --target test .                  # C# の整形の確かめと単体テスト
@@ -10,12 +10,14 @@ ARG SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:11.0.101-resolute-aot
 # 画面の TS と CSS: lint・整形・型の検査をしてから wwwroot へ圧縮・バンドルする。どの CPU 向けでも同じものなので組むマシンで動かす
 FROM --platform=$BUILDPLATFORM oven/bun:1.5.0-slim AS client
 WORKDIR /src/client
-COPY dotnet/src/Worklog/client/ ./
+COPY src/Worklog/client/ ./
 RUN bun lint && bun fmt --check && bun check && bun run bundle
 
 FROM ${SDK_IMAGE} AS test
 WORKDIR /src
-COPY dotnet/ ./
+COPY global.json Directory.Build.props Worklog.slnx ./
+COPY src/ src/
+COPY tests/ tests/
 COPY --from=client /src/wwwroot/ src/Worklog/wwwroot/
 RUN dotnet format Worklog.slnx --verify-no-changes && dotnet run --project tests/Worklog.Tests
 
@@ -23,8 +25,8 @@ RUN dotnet format Worklog.slnx --verify-no-changes && dotnet run --project tests
 FROM ${SDK_IMAGE} AS build
 ARG E2E=false
 WORKDIR /src
-COPY dotnet/global.json dotnet/Directory.Build.props ./
-COPY dotnet/src/Worklog/Worklog.csproj src/Worklog/
+COPY global.json Directory.Build.props ./
+COPY src/Worklog/Worklog.csproj src/Worklog/
 ARG TARGETARCH
 RUN case "$TARGETARCH" in \
       amd64|"") echo linux-x64 ;; \
@@ -32,7 +34,7 @@ RUN case "$TARGETARCH" in \
       *) echo "対応していない TARGETARCH: $TARGETARCH" >&2; exit 1 ;; \
     esac > /rid \
  && dotnet restore src/Worklog/Worklog.csproj -r "$(cat /rid)"
-COPY dotnet/src/ src/
+COPY src/ src/
 COPY --from=client /src/wwwroot/ src/Worklog/wwwroot/
 RUN dotnet publish src/Worklog/Worklog.csproj -c Release --no-restore -r "$(cat /rid)" -p:E2E=$E2E -p:CopyOutputSymbolsToPublishDirectory=false -o /out/app
 # 実行の段にはシェルが無いので、ボリュームを被せる data/ はここで作って持ち主ごと写す
@@ -51,14 +53,10 @@ ADD --chmod=644 --checksum=sha256:df1ead8112405db9f2abd4714c3cb90e4615246da5bb34
 ADD --chmod=644 --checksum=sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30 https://raw.githubusercontent.com/ericsink/SQLitePCL.raw/v3.0.5/LICENSE.TXT /out/licenses/dotnet/sqlitepclraw/
 ADD --chmod=644 --checksum=sha256:5a1ab2f670f86dd2f8d42e40a8459cc278ca6d5225a7e2a5fa3ea0184396a6d9 https://raw.githubusercontent.com/ericsink/SQLitePCL.raw/v3.0.5/NOTICE.TXT /out/licenses/dotnet/sqlitepclraw/
 
-# E2E: 今の TS の試験 (e2e/) を、E2E 用に組んだ AOT の実行ファイルに流す (スタブのサーバ越し。外へは出ない)。
+# E2E: TS の試験 (e2e/) を、E2E 用に組んだ AOT の実行ファイルに流す (スタブのサーバ越し。外へは出ない)。
 # 版を Dockerfile にだけ書くため、CI も s.sh もこの段を組む (`docker build --build-arg E2E=true --target e2e .`)
 FROM oven/bun:1.5.0-slim AS e2e
 WORKDIR /usr/src/app
-COPY package.json bun.lock ./
-RUN bun i --frozen-lockfile
-COPY tsconfig.json ./
-COPY src/lib/ src/lib/
 COPY e2e/ e2e/
 COPY --from=build /out/app/ .e2e-bin/
 RUN WORKLOG_BIN=/usr/src/app/.e2e-bin/Worklog bun test e2e
@@ -79,7 +77,7 @@ COPY --from=build /out/app/Worklog /usr/local/bin/worklog
 COPY --from=build /out/app/libe_sqlite3.so /usr/local/bin/
 COPY --from=build /out/licenses ./licenses
 COPY LICENSE ./licenses/worklog/
-COPY dotnet/licenses/ ./licenses/
+COPY licenses/ ./licenses/
 USER 1000:1000
 # 運用コマンドは実行ファイルの引数で動かす (`docker exec worklog worklog set-plan`)。死活は /healthz
 ENTRYPOINT ["/usr/local/bin/worklog"]

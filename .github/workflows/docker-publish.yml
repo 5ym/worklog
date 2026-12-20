@@ -11,6 +11,7 @@ on:
     paths-ignore:
       - 'docs/**'
       - 'e2e/**'
+      - 'tests/**'
       - '*.md'
       - 'LICENSE'
       - 'compose.yml'

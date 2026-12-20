@@ -14,17 +14,16 @@ Slack / GitHub / GitLab / Backlog / Jira / OpenProject / Redmine / Plane / Googl
 
 | ディレクトリ | 役割 |
 | --- | --- |
-| [`dotnet/src/Worklog/Slices/`](dotnet/src/Worklog/Slices/) | 画面（ログイン → 連携設定 → 月選択 → 稼働表・日報）。RazorSlices |
-| [`dotnet/src/Worklog/Logic/`](dotnet/src/Worklog/Logic/) | 集計ロジックとプラン判定ルール。純粋関数のみで、**テストはここに集中している** |
-| [`dotnet/src/Worklog/Sources/`](dotnet/src/Worklog/Sources/) | 取得ソース別クライアント |
-| [`dotnet/src/Worklog/Server/`](dotnet/src/Worklog/Server/) | 認証・SQLite・トークン暗号化・プラン判定 |
-| [`dotnet/src/Worklog/Slices/Legal.cs`](dotnet/src/Worklog/Slices/Legal.cs) | 運営者の情報（利用規約・プライバシーポリシーの雛形に出る）。人に使わせるなら埋める |
-| [`dotnet/src/Worklog/client/`](dotnet/src/Worklog/client/) | 画面の TS と CSS。Bun で検査・圧縮してから実行ファイルに埋め込む |
+| [`src/Worklog/Slices/`](src/Worklog/Slices/) | 画面（ログイン → 連携設定 → 月選択 → 稼働表・日報）。RazorSlices |
+| [`src/Worklog/Logic/`](src/Worklog/Logic/) | 集計ロジックとプラン判定ルール。純粋関数のみで、**テストはここに集中している** |
+| [`src/Worklog/Sources/`](src/Worklog/Sources/) | 取得ソース別クライアント |
+| [`src/Worklog/Server/`](src/Worklog/Server/) | 認証・SQLite・トークン暗号化・プラン判定 |
+| [`src/Worklog/Slices/Legal.cs`](src/Worklog/Slices/Legal.cs) | 運営者の情報（利用規約・プライバシーポリシーの雛形に出る）。人に使わせるなら埋める |
+| [`src/Worklog/client/`](src/Worklog/client/) | 画面の TS と CSS。Bun で検査・圧縮してから実行ファイルに埋め込む |
 | [`e2e/`](e2e/) | E2E（TS。スタブのサーバ越しに実行ファイルを叩く） |
 | [`docs/`](docs/) | 自分で動かすときの設定・決定記録・調査（[索引](docs/README.md)） |
 
 ASP.NET Core（Minimal API + [RazorSlices](https://github.com/DamianEdwards/RazorSlices)、Native AOT）+ SQLite + [Blades の Pico](https://blades.dev/css/pico/)（Pico CSS を引き継いだもの）。
-`src/` は移す前の SvelteKit 版で、もう配っていない（消す予定）。
 
 見た目は `client/app.css` 一枚（素の CSS。Pico を `@layer` に入れて読み、当たって困る部品だけ打ち消す）。
 画面ごとの調整は `.p-<画面>` の下に閉じる。
@@ -71,8 +70,8 @@ docker run -d --name worklog -p 3000:3000 \
 
 Backlog・Redmine・OpenProject・Plane・GitLab は、利用者が画面で API キーやトークンを入れて繋ぐ。
 
-利用規約・プライバシーポリシー（`dotnet/src/Worklog/Slices/Pages/Terms.cshtml`・`Privacy.cshtml`）は雛形で、画面にもそう出る。
-人に使わせるなら [`Legal.cs`](dotnet/src/Worklog/Slices/Legal.cs) と合わせて自分の運用に合わせて書き換える。
+利用規約・プライバシーポリシー（`src/Worklog/Slices/Pages/Terms.cshtml`・`Privacy.cshtml`）は雛形で、画面にもそう出る。
+人に使わせるなら [`Legal.cs`](src/Worklog/Slices/Legal.cs) と合わせて自分の運用に合わせて書き換える。
 課金の仕組みは持っていない（ホスト版の Stripe 連携は外した）。
 
 ## 開発環境
@@ -93,7 +92,7 @@ compose は E2E 用に組むので `http://localhost:3000` で動く。GitHub OA
 スタブサーバーに向けて、実行ファイル越しに通す。**外部サービスへの通信は一切発生しない**ので
 CI でそのまま回る（`SLACK_API_BASE` 等の上書きと、E2E 用のビルドでしか開かない `/auth/e2e`）。
 
-ユニットテスト（`dotnet/tests/`）は集計ロジックの純粋関数を中心に、**E2E から到達できない境界**
+ユニットテスト（`tests/`）は集計ロジックの純粋関数を中心に、**E2E から到達できない境界**
 （うるう年、TZ・DST、プランの日付境界、入力の正規化）を受け持つ。
 
 ## 稼働の推定モデル
@@ -101,7 +100,7 @@ CI でそのまま回る（`SLACK_API_BASE` 等の上書きと、E2E 用のビ�
 活動のない空白は稼働ではない、という前提を置く。
 
 - 各イベントに「その前後どれくらい働いていたか」のバッファを与える。**バッファはソース別・非対称**
-  （[`SourceBuffer`](dotnet/src/Worklog/Logic/Summarize.cs)）。コミットは作業の区切りに打つものなので手前に長く取り、
+  （[`SourceBuffer`](src/Worklog/Logic/Summarize.cs)）。コミットは作業の区切りに打つものなので手前に長く取り、
   チャットの投稿は前後対称にする
 - バッファ込みで既定 45分以上空いたら休憩として区切る（労基法34条の最低休憩が45分で、そこに
   合わせている職場が多いため。60分だと45分の昼休みを検出できず実働に混ざる）
