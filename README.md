@@ -14,19 +14,22 @@ Slack / GitHub / GitLab / Backlog / Jira / OpenProject / Redmine / Plane / Googl
 
 | ディレクトリ | 役割 |
 | --- | --- |
-| [`src/routes/`](src/routes/) | 画面（ログイン → 連携設定 → 月選択 → 稼働表・日報） |
-| [`src/lib/worklog/`](src/lib/worklog/) | 集計ロジックとプラン判定ルール。純粋関数のみで、**テストはここに集中している** |
-| [`src/lib/server/sources/`](src/lib/server/sources/) | 取得ソース別クライアント（一覧は [`src/lib/sources.ts`](src/lib/sources.ts)） |
-| [`src/lib/server/`](src/lib/server/) | 認証・SQLite・トークン暗号化・プラン判定 |
-| [`src/lib/legal.ts`](src/lib/legal.ts) | 運営者の情報（利用規約・プライバシーポリシーの雛形に出る）。人に使わせるなら埋める |
+| [`dotnet/src/Worklog/Slices/`](dotnet/src/Worklog/Slices/) | 画面（ログイン → 連携設定 → 月選択 → 稼働表・日報）。RazorSlices |
+| [`dotnet/src/Worklog/Logic/`](dotnet/src/Worklog/Logic/) | 集計ロジックとプラン判定ルール。純粋関数のみで、**テストはここに集中している** |
+| [`dotnet/src/Worklog/Sources/`](dotnet/src/Worklog/Sources/) | 取得ソース別クライアント |
+| [`dotnet/src/Worklog/Server/`](dotnet/src/Worklog/Server/) | 認証・SQLite・トークン暗号化・プラン判定 |
+| [`dotnet/src/Worklog/Slices/Legal.cs`](dotnet/src/Worklog/Slices/Legal.cs) | 運営者の情報（利用規約・プライバシーポリシーの雛形に出る）。人に使わせるなら埋める |
+| [`dotnet/src/Worklog/client/`](dotnet/src/Worklog/client/) | 画面の TS と CSS。Bun で検査・圧縮してから実行ファイルに埋め込む |
+| [`e2e/`](e2e/) | E2E（TS。スタブのサーバ越しに実行ファイルを叩く） |
 | [`docs/`](docs/) | 自分で動かすときの設定・決定記録・調査（[索引](docs/README.md)） |
 
-SvelteKit + SQLite（`bun:sqlite`）+ [Blades の Pico](https://blades.dev/css/pico/)（Pico CSS を引き継いだもの）。
+ASP.NET Core（Minimal API + [RazorSlices](https://github.com/DamianEdwards/RazorSlices)、Native AOT）+ SQLite + [Blades の Pico](https://blades.dev/css/pico/)（Pico CSS を引き継いだもの）。
+`src/` は移す前の SvelteKit 版で、もう配っていない（消す予定）。
 
-見た目は [`src/app.css`](src/app.css) 一枚（素の CSS。Pico を `@layer` に入れて読み、当たって困る部品だけ打ち消す）に
-共通クラスを置き、画面ごとの調整は各 `.svelte` の `<style>` に閉じる。
+見た目は `client/app.css` 一枚（素の CSS。Pico を `@layer` に入れて読み、当たって困る部品だけ打ち消す）。
+画面ごとの調整は `.p-<画面>` の下に閉じる。
 
-**ランタイムは bun。** `bun:sqlite` を使っているため node では起動しない。
+**イメージは 1 つの実行ファイル（AOT）と chiseled の土台だけ。** シェルも .NET の実行環境も入っていない。
 
 ## 自分で動かす
 
@@ -64,41 +67,33 @@ docker run -d --name worklog -p 3000:3000 \
 | `ADMIN_GITHUB_LOGINS` | `/admin` を開ける人（GitHub の login かメールアドレス、カンマ区切り） |
 | `MATTERMOST_WEBHOOK_URL` | エラー・登録などの通知先（任意） |
 | `DATABASE_PATH` | 既定 `./data/worklog.db`（イメージでは `/usr/src/app/data/worklog.db`） |
-| `HOST_HEADER` / `PROTOCOL_HEADER` / `ADDRESS_HEADER` | 前段が Host を書き換える・平文で受けるとき（`x-forwarded-host` など） |
+| `HOST_HEADER` / `PROTOCOL_HEADER` | 前段が Host を書き換える・平文で受けるとき（`x-forwarded-host` など） |
 
 Backlog・Redmine・OpenProject・Plane・GitLab は、利用者が画面で API キーやトークンを入れて繋ぐ。
 
-利用規約・プライバシーポリシー（`src/routes/terms`・`src/routes/privacy`）は雛形で、画面にもそう出る。
-人に使わせるなら [`src/lib/legal.ts`](src/lib/legal.ts) と合わせて自分の運用に合わせて書き換える。
+利用規約・プライバシーポリシー（`dotnet/src/Worklog/Slices/Pages/Terms.cshtml`・`Privacy.cshtml`）は雛形で、画面にもそう出る。
+人に使わせるなら [`Legal.cs`](dotnet/src/Worklog/Slices/Legal.cs) と合わせて自分の運用に合わせて書き換える。
 課金の仕組みは持っていない（ホスト版の Stripe 連携は外した）。
 
 ## 開発環境
 
-**ローカルの bun / node は使わない。** バージョン差で事故るので、すべてコンテナ内で実行する。
-`bun install` をリポジトリ直下で実行すると `preinstall` が止める。
+**手元に .NET も Bun も入れない。** すべてコンテナ内で実行する。
 
 ```sh
-./s.sh i     # 初回: compose.override.yml 作成 → コンテナ内で bun i → 起動
-./s.sh u     # 起動
-./s.sh t     # ユニットテスト
+./s.sh u     # 起動 (初回は compose.override.yml を作るので、値を埋めてからもう一度)
+./s.sh t     # 検査 (画面の TS・CSS の bun lint / fmt / check、C# の dotnet format) とユニットテスト (MSTest)
 ./s.sh e     # E2E テスト
-./s.sh c     # 型チェック
-./s.sh b     # コンテナ内のシェル
+./s.sh p     # プランの確認・変更
 ```
 
-`./s.sh i` が `compose.override.yml.example` から `compose.override.yml`（gitignore 済み）を作る。値を埋めてから起動する。
-`http://localhost:3000` で開く。GitHub OAuth App の callback は `http://localhost:3000/auth/github/callback`。
-
-型チェックは Bun の `bun check`（TypeScript 7 の移植）で回す（`bun run check`）。
-`svelte-kit sync` と `vite build` は TS 7 だけだと Bun の不具合（oven-sh/bun#39747）で落ちるので、`typescript`（6）も残す。
-`.svelte` は `@sveltejs/ts-content-mapper`（tsconfig の `contentMappers`）で読ませる。これは本物の Node で
-動くので、開発用のコンテナ（Dockerfile の `base` 段）と CI には Node を入れてある。
+`compose.override.yml`（gitignore 済み）は `compose.override.yml.example` から作る。
+compose は E2E 用に組むので `http://localhost:3000` で動く。GitHub OAuth App の callback は `http://localhost:3000/auth/github/callback`。
 
 テストは E2E が主軸（[e2e/](e2e/)）。各ソースを
-スタブサーバーに向けて、実サーバー越しに通す。**外部サービスへの通信は一切発生しない**ので
-CI でそのまま回る（`SLACK_API_BASE` 等の上書きと、dev ビルドでしか開かない `/auth/e2e`）。
+スタブサーバーに向けて、実行ファイル越しに通す。**外部サービスへの通信は一切発生しない**ので
+CI でそのまま回る（`SLACK_API_BASE` 等の上書きと、E2E 用のビルドでしか開かない `/auth/e2e`）。
 
-ユニットテストは `src/lib/worklog/` の純粋関数だけに絞り、**E2E から到達できない境界**
+ユニットテスト（`dotnet/tests/`）は集計ロジックの純粋関数を中心に、**E2E から到達できない境界**
 （うるう年、TZ・DST、プランの日付境界、入力の正規化）を受け持つ。
 
 ## 稼働の推定モデル
@@ -106,7 +101,7 @@ CI でそのまま回る（`SLACK_API_BASE` 等の上書きと、dev ビルド�
 活動のない空白は稼働ではない、という前提を置く。
 
 - 各イベントに「その前後どれくらい働いていたか」のバッファを与える。**バッファはソース別・非対称**
-  （[`SOURCE_BUFFER`](src/lib/worklog/summarize.ts)）。コミットは作業の区切りに打つものなので手前に長く取り、
+  （[`SourceBuffer`](dotnet/src/Worklog/Logic/Summarize.cs)）。コミットは作業の区切りに打つものなので手前に長く取り、
   チャットの投稿は前後対称にする
 - バッファ込みで既定 45分以上空いたら休憩として区切る（労基法34条の最低休憩が45分で、そこに
   合わせている職場が多いため。60分だと45分の昼休みを検出できず実働に混ざる）

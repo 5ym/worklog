@@ -25,9 +25,6 @@ jobs:
       - name: Unit tests
         working-directory: /usr/src/app
         run: bun run test
-      - name: E2E tests
-        working-directory: /usr/src/app
-        run: bun run test:e2e
       # 型検査の .svelte の変換 (@sveltejs/ts-content-mapper) は本物の Node で動く (bun の node シムでは落ちる)。
       # Dockerfile の base 段と同じ版。Node のバイナリは libatomic1 を要る
       - name: Install libatomic1
@@ -45,23 +42,17 @@ jobs:
       - uses: actions/checkout@v7
       - run: docker build --pull .
 
-  # .NET 版のサーバ (dotnet/)。整形・ビルド (警告はエラー)・MSTest・Native AOT の publish (トリムと AOT の警告もエラー)
+  # .NET 版のサーバ (dotnet/): Dockerfile の test の段 (画面の TS と CSS の検査・C# の整形・MSTest)。
+  # ビルドとトリム・AOT の警告はエラーなので、AOT の publish は build のジョブ (docker build) が確かめる。版は Dockerfile にだけ書く
   dotnet:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
-      # 画面の TS と CSS (client/) の検査と、wwwroot への圧縮・バンドル。ビルドはこれが無いと止まる
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.5.0
-      - name: Client
-        working-directory: dotnet/src/Worklog/client
-        run: bun lint && bun fmt --check && bun check && bun run bundle
-      - uses: actions/setup-dotnet@v6
-        with:
-          global-json-file: dotnet/global.json
-      - run: dotnet restore dotnet/Worklog.slnx
-      - run: dotnet format dotnet/Worklog.slnx --verify-no-changes --no-restore
-      - run: dotnet build dotnet/Worklog.slnx --no-restore
-      - run: dotnet run --project dotnet/tests/Worklog.Tests --no-build
-      - run: dotnet publish dotnet/src/Worklog/Worklog.csproj -c Release -r linux-x64 -o /tmp/worklog
+      - run: docker build --target test .
+
+  # E2E は Dockerfile の e2e の段で回す (今の TS の試験を E2E 用の AOT の実行ファイルに流す。版は Dockerfile にだけ書く)
+  e2e:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build --build-arg E2E=true --target e2e .

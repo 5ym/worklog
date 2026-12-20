@@ -2,7 +2,7 @@ name: Publish image
 
 # main に入ったら・v* のタグを打ったらイメージを組み、ghcr.io/5ym/worklog に置く。
 # タグは main が latest とコミットの sha、v* のタグはその版 (v1.2.3 → 1.2.3 と 1.2)。
-# 組む段は Dockerfile で BUILDPLATFORM に固定してあるので、arm64 もエミュレーションで重くならない
+# 画面の TS と CSS の段は BUILDPLATFORM で動く。.NET の AOT は組む CPU 向けにしか組めないので、arm64 はエミュレーションで組む (遅い)
 on:
   push:
     branches: [main]

@@ -1,10 +1,13 @@
+# 手元で動かす。E2E 用に組むと http の localhost で動く (Cookie の Secure を外し、鍵が無ければ開発用の鍵を使う)。
 # 秘密は compose.override.yml に (雛形は compose.override.yml.example)
 services:
   worklog:
     build:
-      target: base
+      args:
+        E2E: 'true'
     volumes:
-      - .:/usr/src/app
-    command: dev
+      - data:/usr/src/app/data
     ports:
       - '3000:3000'
+volumes:
+  data:

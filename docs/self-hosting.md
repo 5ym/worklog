@@ -86,7 +86,7 @@ token rotation は **Opt In しない**（トークンが短時間で失効し�
 
 - **`ENCRYPTION_KEY` を後から変えない。** 利用者の資格情報を暗号化している鍵で、変えると既存の全接続が復号できなくなる
 - **1プロセスで動かす。** DB は SQLite の単一ファイル（WAL）。レプリカを増やすと壊れる
-- **公開 URL は Host ヘッダと既定のスキーム `https` から決まる。** adapter-bun に実行時の `ORIGIN` は無い。
+- **公開 URL は Host ヘッダと既定のスキーム `https` から決まる。** 実行時の `ORIGIN` の設定は無い。
   前段が Host を書き換える・平文の http で公開すると、フォーム送信がすべて 403
   （`Cross-site POST form submissions are forbidden`）になる。そのときは `HOST_HEADER` / `PROTOCOL_HEADER`
   （`x-forwarded-host` / `x-forwarded-proto`）を渡す
@@ -101,7 +101,7 @@ token rotation は **Opt In しない**（トークンが短時間で失効し�
 **既定は制限なし**で、全員が全期間・全ソースを使える。画面にプランの表示も出ない。
 
 人数の多いところで使い方を絞りたいときは `ENFORCE_PLAN_LIMITS=true` にする。Free は「今月と先月・連携1つまで」になり
-（[`src/lib/worklog/entitlement.ts`](../src/lib/worklog/entitlement.ts)）、画面には「管理者に Pro を付けてもらう」と出る。
+（[`Entitlement.cs`](../dotnet/src/Worklog/Logic/Entitlement.cs)）、画面には「管理者に Pro を付けてもらう」と出る。
 課金の仕組みは無いので、Pro は運用コマンドで DB を書き換えて付ける。
 
 ```sh

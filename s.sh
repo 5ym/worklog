@@ -1,40 +1,28 @@
 #!/bin/sh
-# 開発はすべてコンテナ内で行う。ローカルの bun は使わない(バージョン差で事故るため)。
+# 開発はすべてコンテナ内で行う。手元に .NET も Bun も入れない。版は Dockerfile にだけ書く。
 
 case "$1" in
-  "i")
-    [ -f compose.override.yml ] || { cp compose.override.yml.example compose.override.yml; echo "compose.override.yml を作成しました。値を埋めてから ./s.sh u してください。"; }
-    docker compose run --rm worklog i
-    docker compose up
-    ;;
   "u")
-    docker compose up
-    ;;
-  "b")
-    docker compose exec worklog bash
+    [ -f compose.override.yml ] || { cp compose.override.yml.example compose.override.yml; echo "compose.override.yml を作成しました。値を埋めてから ./s.sh u してください。"; exit 0; }
+    docker compose up --build
     ;;
   "t")
-    docker compose exec worklog bun run test
+    # 画面の TS と CSS の lint・整形・型、C# の整形、ユニットテスト
+    docker build --target test .
     ;;
   "e")
-    docker compose exec worklog bun run test:e2e
-    ;;
-  "c")
-    docker compose exec worklog bun run check
+    docker build --build-arg E2E=true --target e2e .
     ;;
   "p")
     # プランの確認・変更: ./s.sh p            一覧
     #                     ./s.sh p <email> pro|free
     shift
-    docker compose exec worklog bun scripts/set-plan.ts "$@"
+    docker compose exec worklog worklog set-plan "$@"
     ;;
   *)
-    echo "i  初回セットアップ (compose.override.yml 作成 → bun i → up)"
-    echo "u  起動"
-    echo "b  コンテナ内のシェル"
-    echo "t  ユニットテスト"
+    echo "u  起動 (初回は compose.override.yml を作る)"
+    echo "t  検査とユニットテスト (TS・CSS・C#)"
     echo "e  E2E テスト"
-    echo "c  型チェック"
     echo "p  プランの確認・変更 (p / p <email> pro|free)"
     ;;
 esac
