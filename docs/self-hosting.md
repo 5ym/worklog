@@ -101,7 +101,7 @@ token rotation は **Opt In しない**（トークンが短時間で失効し�
 **既定は制限なし**で、全員が全期間・全ソースを使える。画面にプランの表示も出ない。
 
 人数の多いところで使い方を絞りたいときは `ENFORCE_PLAN_LIMITS=true` にする。Free は「今月と先月・連携1つまで」になり
-（[`Entitlement.cs`](../dotnet/src/Worklog/Logic/Entitlement.cs)）、画面には「管理者に Pro を付けてもらう」と出る。
+（[`Entitlement.cs`](../src/Worklog/Logic/Entitlement.cs)）、画面には「管理者に Pro を付けてもらう」と出る。
 課金の仕組みは無いので、Pro は運用コマンドで DB を書き換えて付ける。
 
 ```sh

@@ -24,9 +24,9 @@ import {
 	tableRows,
 	text,
 	type App,
-	connectSlackOAuth
+	connectSlackOAuth,
+	previousMonth
 } from './helpers';
-import { previousMonth } from '../src/lib/worklog/dates';
 
 /**
  * 補助3ソース（GitHub / Backlog / OpenProject）の取得ロジック。

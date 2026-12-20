@@ -1,8 +1,29 @@
 import { generateKeyPairSync } from 'node:crypto';
-import { GITHUB_INSTALL_STATE_COOKIE } from '../src/lib/server/github-app-state';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
+
+/** GitHub App のインストールの往復で state を持つ Cookie の名前 (サーバーの GithubApp と同じ) */
+const GITHUB_INSTALL_STATE_COOKIE = 'worklog_gh_install_state';
+
+/** 画面に出るソースの名前 (サーバーの Sources と同じ順) */
+export const SOURCE_LABELS = ['Slack', 'GitHub', 'GitLab', 'Backlog', 'Jira', 'OpenProject', 'Redmine', 'Plane', 'Google ドライブ'];
+
+/** "YYYY-MM" に n ヶ月足す (負数で戻る) */
+export function addMonths(month: string, n: number): string {
+	const [y, m] = month.split('-').map(Number);
+	return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7);
+}
+
+/** tz 基準の今月 ("YYYY-MM") */
+export function currentMonth(now: Date, tz: string): string {
+	return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit' }).format(now);
+}
+
+/** tz 基準の前月 */
+export function previousMonth(now: Date, tz: string): string {
+	return addMonths(currentMonth(now, tz), -1);
+}
 
 /**
  * E2E は実際のサーバーを起動して HTTP で叩く。
@@ -117,30 +138,22 @@ export interface App {
 	close: () => void;
 }
 
-/** vite dev でアプリを起動する。テストログイン経路が dev ビルドでしか開かないため。 */
+/**
+ * E2E 用に組んだ実行ファイル (WORKLOG_BIN、テストのログインの道が開く) を立てる。
+ * ポートは PORT=0 で空いているものを使い、出力の行から読む (複数のアプリを同時に立てるテストで衝突しない)
+ */
 export async function startApp(extraEnv: Record<string, string>): Promise<App> {
+	const bin = process.env.WORKLOG_BIN;
+	if (!bin) throw new Error('WORKLOG_BIN に E2E 用の実行ファイルを渡してください (./s.sh e)');
 	const dir = mkdtempSync(join(tmpdir(), 'worklog-e2e-'));
 	const dbPath = join(dir, 'worklog.db');
-	// SvelteKit の生成物もアプリごとに分ける (vite.config.ts の outDir)。
-	// 共有すると、後から立てたアプリの環境変数で先のアプリが動き出す。
-	// node_modules を辿れるよう、置き場はプロジェクトの中に置く。
-	const outDir = join('.svelte-kit-e2e', basename(dir));
-
-	// ポートは vite に選ばせる（既定 3000 が埋まっていれば自動で繰り上がる）。
-	// 固定ポートにすると、複数のアプリを同時に立てるテストで衝突する。
-	// --bypass-lock: Vite 8.4 から、同じプロジェクトの dev がもう動いていると 2 つ目は
-	// 「Found another Vite dev process ... at http://localhost:<port>」と言って終わる (vitejs/vite#23624)。
-	// ここではわざと何本も立てるので外す。外さないと、その文言の localhost:<port> を
-	// 下でポートとして読み、先に立てた別のアプリに繋いでしまう。
-	// WORKLOG_BIN を渡すと、vite の代わりにその実行ファイル (.NET 版を E2E 用に組んだもの) を立てる。
-	// 同じテストを両方に流して、振る舞いが同じことを確かめる (PORT=0 で空いているポートを使い、出力の行から読む)
-	const bin = process.env.WORKLOG_BIN;
 	const proc = Bun.spawn(
-		bin ? [bin] : ['bun', '--bun', 'node_modules/vite/bin/vite.js', 'dev', '--bypass-lock'],
+		[bin],
 		{
 			env: {
 				...process.env,
-				...(bin ? { PORT: '0', HOST: '127.0.0.1' } : {}),
+				PORT: '0',
+				HOST: '127.0.0.1',
 				DATABASE_PATH: dbPath,
 				GITHUB_CLIENT_ID: 'e2e-client-id',
 				GITHUB_CLIENT_SECRET: 'e2e-client-secret',
@@ -160,7 +173,6 @@ export async function startApp(extraEnv: Record<string, string>): Promise<App> {
 				JIRA_CLIENT_SECRET: '',
 				SLACK_CLIENT_ID: '',
 				SLACK_CLIENT_SECRET: '',
-				SVELTEKIT_OUT_DIR: outDir,
 				...extraEnv
 			},
 			stdout: 'pipe',
@@ -177,18 +189,15 @@ export async function startApp(extraEnv: Record<string, string>): Promise<App> {
 	void drain(proc.stdout as ReadableStream<Uint8Array>);
 	void drain(proc.stderr as ReadableStream<Uint8Array>);
 
-	// vite が実際に使ったポートを出力から読む
-	const deadline = Date.now() + 150_000;
+	// 実際に使ったポートを出力の行 ([worklog] listening on http://localhost:PORT) から読む
+	const deadline = Date.now() + 60_000;
 	let port = 0;
 	while (!port) {
 		if (Date.now() > deadline || proc.killed) {
 			proc.kill();
-			throw new Error(`vite が起動しませんでした\n${logs.join('')}`);
+			throw new Error(`アプリが起動しませんでした\n${logs.join('')}`);
 		}
-		// GitHub Actions では vite が色を付ける (localhost:\e[1m3000)。色を落としてから読む
-		port = Number(
-			Bun.stripANSI(logs.join('')).match(/localhost:(\d+)/)?.[1] ?? 0
-		);
+		port = Number(logs.join('').match(/localhost:(\d+)/)?.[1] ?? 0);
 		if (!port) await Bun.sleep(200);
 	}
 
@@ -213,7 +222,6 @@ export async function startApp(extraEnv: Record<string, string>): Promise<App> {
 		close: () => {
 			proc.kill();
 			rmSync(dir, { recursive: true, force: true });
-			rmSync(outDir, { recursive: true, force: true });
 		}
 	};
 }

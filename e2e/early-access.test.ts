@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { Database } from 'bun:sqlite';
-import { Client, githubAppEnv, startApp, startSlackStub, text, type App } from './helpers';
-import { addMonths, previousMonth } from '../src/lib/worklog/dates';
+import { addMonths, Client, previousMonth, githubAppEnv, startApp, startSlackStub, text, type App } from './helpers';
 
 /**
  * 制限なし（ENFORCE_PLAN_LIMITS を指定しない＝既定）の検証。自分で動かすときの標準の設定。

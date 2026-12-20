@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, expect, it } from 'bun:test';
 import { Database } from 'bun:sqlite';
-import { Client, startApp, startSlackStub, tableRows, text, type App } from './helpers';
-import { previousMonth } from '../src/lib/worklog/dates';
+import { Client, previousMonth, startApp, startSlackStub, tableRows, text, type App } from './helpers';
 
 /**
  * 管理画面。権限が無ければ存在自体を伏せる（404）ことと、

@@ -1,4 +1,0 @@
-{
-	"extends": "$app/tsconfig",
-	"contentMappers": [{ "package": "@sveltejs/ts-content-mapper" }]
-}

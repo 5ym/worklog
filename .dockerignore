@@ -1,6 +1,4 @@
-/node_modules
-/.svelte-kit/
-/build/
+**/node_modules
 /data/
 /deploy/
 /docs/
@@ -8,5 +6,5 @@
 /compose*.yml
 **/bin/
 **/obj/
-/dotnet/src/Worklog/wwwroot/app.*
-/dotnet/src/Worklog/wwwroot/pico.css
+/src/Worklog/wwwroot/app.*
+/src/Worklog/wwwroot/pico.css
