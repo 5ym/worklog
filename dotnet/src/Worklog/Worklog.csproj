@@ -25,6 +25,17 @@
     <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
     <PackageReference Include="RazorSlices" Version="0.12.2" />
   </ItemGroup>
+  <!-- 画面のファイルは実行ファイルに埋め込む (Slices/Assets.cs)。ばらで publish しない -->
+  <ItemGroup>
+    <Content Remove="wwwroot/**" />
+    <EmbeddedResource Include="wwwroot/*" LogicalName="wwwroot.%(Filename)%(Extension)" />
+    <Content Remove="client/**" />
+    <None Remove="client/**" />
+  </ItemGroup>
+  <!-- wwwroot の app.js・app.css・pico.css は client/ から bun で作る (Bun は組むときだけ)。無いまま組むと画面が壊れるので止める -->
+  <Target Name="RequireClientBundle" BeforeTargets="BeforeBuild" Condition="!Exists('wwwroot/app.js') Or !Exists('wwwroot/app.css') Or !Exists('wwwroot/pico.css')">
+    <Error Text="wwwroot の app.js・app.css・pico.css がありません。dotnet/src/Worklog/client で bun run bundle を実行してください" />
+  </Target>
   <ItemGroup>
     <InternalsVisibleTo Include="Worklog.Tests" />
   </ItemGroup>

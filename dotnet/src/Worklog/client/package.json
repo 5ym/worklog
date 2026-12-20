@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "scripts": {
+    "bundle": "bun build app.ts app.css pico.css --minify --outdir ../wwwroot"
+  }
+}

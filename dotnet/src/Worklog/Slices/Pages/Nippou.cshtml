@@ -1,0 +1,185 @@
+@inherits RazorSlice<PageModel<Worklog.Server.Pages.NippouModel>>
+@implements IUsesLayout<Layout, LayoutModel>
+@using Worklog.Server.Pages
+@functions {
+    public LayoutModel LayoutModel => Model.Data switch
+    {
+        NippouDayModel day => new(Model.Chrome, $"{day.Date} の日報 — worklog")
+        {
+            // 集計を待たずに返すときは、本文を枠の末尾に回す
+            Tail = day.Sync ? null : Worklog.Slices.Pages.NippouOut.Create(new NippouOutModel(day)),
+        },
+        NippouLandingModel => new(Model.Chrome, "worklog — 日報、書かずに作れます")
+        {
+            Description = "Slack や GitHub の活動ログから、その日の開始・終了・実働と、やったことの箇条書きを日報の下書きにします。インストール不要。書き忘れた日の日報も後から作れます。",
+            OgTitle = "worklog — 日報、書かずに作れます",
+            OgDescription = "Slack や GitHub の活動ログから日報の下書きを作ります。書き忘れた日も後から作れます。",
+        },
+        _ => new(Model.Chrome, "worklog — 日報、書かずに作れます"),
+    };
+}
+<div class="p-nippou">
+@if (Model.Data is NippouLandingModel landing)
+{
+	@* 検索広告の「日報」グループの着地先。見出し・見本・ボタンの順は広告の見出しと揃えてある *@
+	<div class="lp">
+		<section class="hero">
+			<div class="pitch">
+				<span class="eyebrow">毎日の</span>
+				<h1>日報、書かずに作れます</h1>
+				<p class="lead muted">
+					@string.Join("・", Sources.Labels) の活動ログから、その日の開始・終了・実働と、やったことの箇条書きを日報の下書きにします。
+					常駐エージェントのインストールは不要で、<strong>書き忘れた日の日報も後から作れます</strong>。
+				</p>
+				@await RenderPartialAsync(Start.Create(new StartModel(landing.Config.Github, Model.Chrome.GoogleLoginReady)))
+			</div>
+
+			<figure class="preview panel">
+				<figcaption>
+					<span class="dots"><i></i><i></i><i></i></span>
+					日報の下書き
+					<span class="tag">サンプル（架空のデータ）</span>
+				</figcaption>
+				@* 本番と同じ FormatNippou を通した見本。手で書いた見本だと実物と違うものを見せることになる *@
+				<pre>@landing.SampleNippou</pre>
+			</figure>
+		</section>
+
+		<p class="tiny muted prose">
+			埋まるのは<strong>「やったこと」まで</strong>です。コミットメッセージ・課題の件名・チャンネル名から作り、
+			<strong>メッセージの本文は取得しません。</strong>「明日やること」「所感」は自分で書く欄として空けてあります。
+		</p>
+
+		<section class="whys">
+			<div>
+				<h2>書き忘れても後から作れる</h2>
+				<p class="small muted">
+					その日に書かなくても、ログは残っています。先週の分も先月の分も、あとからまとめて出せます。
+				</p>
+			</div>
+			<div>
+				<h2>インストール不要</h2>
+				<p class="small muted">
+					PC に常駐ソフトを入れる必要がありません。客先で監視エージェントを入れられない環境でも使えます。
+				</p>
+			</div>
+			<div>
+				<h2>稼働表も同じ材料から</h2>
+				<p class="small muted">
+					月末に出す稼働表（開始・終了・休憩・実働の月次表）も、同じログから Excel で出ます。日報と稼働表を別々に書く必要がなくなります。
+				</p>
+			</div>
+			<div>
+				<h2>下書きは人が直す前提</h2>
+				<p class="small muted">
+					出てくるのは推定値と材料です。提出前に本人が目で確認して直す、という分担にしています。
+				</p>
+			</div>
+		</section>
+	</div>
+}
+else if (Model.Data is NippouConnectModel connect)
+{
+	<div class="stack">
+		<h1>今日の日報</h1>
+		<div class="panel body">
+			<h2>まずサービスを1つ接続してください</h2>
+			<p class="small muted">
+				Slack や GitHub を繋ぐと、その活動時刻から今日の開始・終了・実働と、やったことの箇条書きを作ります。
+				<strong>1つ繋げば作れます。</strong>
+			</p>
+			<div><a href="/connect" class="button">接続する</a></div>
+		</div>
+
+		@* 見本を消してから接続を頼まない。LP で見た成果物が消えると、何のために繋ぐのかが分からなくなる *@
+		<figure class="preview panel">
+			<figcaption>
+				<span class="dots"><i></i><i></i><i></i></span>
+				繋ぐとこれが出ます
+				<span class="tag">サンプル（架空のデータ）</span>
+			</figcaption>
+			<pre>@connect.SampleNippou</pre>
+		</figure>
+		<p class="tiny muted">
+			埋まるのは<strong>「やったこと」まで</strong>です。「明日やること」「所感」は自分で書く欄として空けてあります。
+		</p>
+	</div>
+}
+else if (Model.Data is NippouLockedModel locked)
+{
+	<div class="stack narrow">
+		<h1>@locked.Date の日報</h1>
+		<div class="panel body">
+			<h2>この日は Free の対象外です</h2>
+			<p class="small muted">
+				Free で作れるのは @locked.FreeFloor 以降の月です。それより前の日報は、管理者に Pro を付けてもらうと作れます。
+			</p>
+			<div class="cluster">
+				<a href="@Ui.NippouHref(locked.Today)" class="button ghost">今日に戻る</a>
+			</div>
+		</div>
+	</div>
+}
+else if (Model.Data is NippouDayModel d)
+{
+    // 既定 (1件ずつ) は URL に出さない。案件ごとにまとめているときだけ、日付を動かしても保つ
+    var keep = d.NoteLevel == NoteLevel.Project ? "project" : null;
+	@* 幅も高さも絞らない。日報は読んで直すものなので、本文が全部見えている状態が既定 *@
+	<div class="stack">
+		<div class="head">
+			<div class="grow">
+				<h1>@d.Date（@d.Weekday）の日報</h1>
+				<p class="small muted">
+					繋いだサービスの活動から、この日の稼働と「やったこと」を下書きにしました。
+				</p>
+			</div>
+			@* 日付送り。3つ並ぶので繋げて1つの操作に見せる *@
+			<div class="days">
+				<a href="@Ui.NippouHref(d.Prev, keep)" class="button ghost">← 前日</a>
+	@if (d.Date != d.Today)
+	{
+				<a href="@Ui.NippouHref(d.Today, keep)" class="button ghost">今日</a>
+	}
+	@if (d.Next is { } nextDay)
+	{
+				<a href="@Ui.NippouHref(nextDay, keep)" class="button ghost">翌日 →</a>
+	}
+	else
+	{
+				<button class="ghost" disabled>翌日 →</button>
+	}
+			</div>
+		</div>
+
+	@if (d.Sync)
+	{
+		@await RenderPartialAsync(Worklog.Slices.Pages.NippouOut.Create(new NippouOutModel(d)))
+	}
+	else
+	{
+		@*
+			本文は後から届く (末尾の template を app.js がここへ移す)。届く本文と同じ形のスケルトン。
+			aria-busy ではなく role="status" (Pico が回る印を足して nowrap にする)
+		*@
+		<div class="panel body" role="status" data-slot>
+			<div class="skeleton" style="height:1rem;width:10rem"></div>
+			<div class="skeleton" style="height:0.8rem;width:4rem"></div>
+			<div class="skeleton" style="height:1rem;width:18rem;max-width:100%"></div>
+			<div class="skeleton" style="height:0.8rem;width:5rem"></div>
+			<div class="skeleton" style="height:1rem;width:26rem;max-width:100%"></div>
+			<div class="skeleton" style="height:1rem;width:30rem;max-width:100%"></div>
+			<div class="skeleton" style="height:1rem;width:22rem;max-width:100%"></div>
+			@* 回る印は「減らす」設定でも止めない。止めると固まったのと見分けがつかない *@
+			<p class="tiny muted cluster">
+				<span class="spin unreduce-motion" aria-hidden="true"></span>
+				<span>繋いだサービスから @d.Date の記録を集めています。</span>
+			</p>
+		</div>
+	}
+
+		<p class="tiny muted">
+			月の稼働表は <a href="/reports">稼働表</a> から。同じ材料で作ります。
+		</p>
+	</div>
+}
+</div>

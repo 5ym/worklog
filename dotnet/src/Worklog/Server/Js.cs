@@ -52,6 +52,40 @@ public static class Js
     public static string FormEncode(IEnumerable<KeyValuePair<string, string>> pairs) =>
         string.Join('&', pairs.Select(p => $"{FormComponent(p.Key)}={FormComponent(p.Value)}"));
 
+    /// <summary>URLSearchParams の読み方 (+ は空白、壊れた % はそのまま、UTF-8 で読めないバイトは U+FFFD)</summary>
+    public static List<KeyValuePair<string, string>> FormDecode(string query)
+    {
+        List<KeyValuePair<string, string>> pairs = [];
+        foreach (var part in query.TrimStart('?').Split('&'))
+        {
+            if (part.Length == 0) continue;
+            var eq = part.IndexOf('=');
+            pairs.Add(new(FormDecodeComponent(eq < 0 ? part : part[..eq]), eq < 0 ? "" : FormDecodeComponent(part[(eq + 1)..])));
+        }
+        return pairs;
+    }
+
+    static string FormDecodeComponent(string s)
+    {
+        var bytes = new List<byte>(s.Length);
+        Span<byte> buf = stackalloc byte[4];
+        for (var i = 0; i < s.Length; i++)
+        {
+            var c = s[i];
+            if (c == '+') { bytes.Add((byte)' '); continue; }
+            if (c == '%' && i + 2 < s.Length && char.IsAsciiHexDigit(s[i + 1]) && char.IsAsciiHexDigit(s[i + 2]))
+            {
+                bytes.Add(byte.Parse(s.AsSpan(i + 1, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture));
+                i += 2;
+                continue;
+            }
+            var rune = char.IsHighSurrogate(c) && i + 1 < s.Length && char.IsLowSurrogate(s[i + 1]) ? new Rune(c, s[++i]) : char.IsSurrogate(c) ? Rune.ReplacementChar : new Rune(c);
+            var n = rune.EncodeToUtf8(buf);
+            for (var j = 0; j < n; j++) bytes.Add(buf[j]);
+        }
+        return Encoding.UTF8.GetString([.. bytes]);
+    }
+
     static string FormComponent(string s) => Encode(s, static c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.' or '*', spaceAsPlus: true);
 
     static string Encode(string s, Func<char, bool> safe, bool spaceAsPlus)

@@ -1,0 +1,33 @@
+@inherits RazorSlice<LoginModel>
+@implements IUsesLayout<Layout, LayoutModel>
+@functions {
+    public LayoutModel LayoutModel => new(Model.Chrome, "ログイン — worklog");
+}
+<div class="p-login"><div class="box">
+	<div>
+		<h1>ログイン</h1>
+		<p class="small muted">アカウントは自動で作られます。登録の手続きはありません。</p>
+	</div>
+
+	<div class="panel body">
+		@* Google を上に置く。資料を書く仕事の人は GitHub を持っていないか、ログインに使うものと思っていない *@
+@if (Model.Chrome.GoogleLoginReady)
+{
+		<a href="/auth/google" class="button">Google でログイン</a>
+}
+		<a href="/auth/github" class="button outline">GitHub でログイン</a>
+
+		<p class="tiny muted">
+			どちらで入っても同じアカウントになります（同じメールアドレスの場合）。
+		</p>
+	</div>
+
+	<p class="tiny muted">
+		取得するのは<strong>名前・メールアドレス・アイコン</strong>だけです。GitHub のリポジトリや
+		Google ドライブの中身は、ログインでは読みません。
+	</p>
+
+	<p class="tiny muted">
+		続行すると<a href="/terms">利用規約</a>と<a href="/privacy">プライバシーポリシー</a>に同意したものとみなします。
+	</p>
+</div></div>

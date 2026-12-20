@@ -50,6 +50,13 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
+      # 画面の TS と CSS (client/) の検査と、wwwroot への圧縮・バンドル。ビルドはこれが無いと止まる
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - name: Client
+        working-directory: dotnet/src/Worklog/client
+        run: bun lint && bun fmt --check && bun check && bun run bundle
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: dotnet/global.json

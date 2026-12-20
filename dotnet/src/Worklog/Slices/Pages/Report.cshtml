@@ -1,0 +1,275 @@
+@inherits RazorSlice<PageModel<Worklog.Server.Pages.ReportPageModel>>
+@implements IUsesLayout<Layout, LayoutModel>
+@using Worklog.Server.Pages
+@functions {
+    // 集計を待たずに返すときは、集計の部分を枠の末尾に回す
+    public LayoutModel LayoutModel => new(Model.Chrome, $"{Model.Data.Month} の稼働表 — worklog")
+    {
+        Tail = Model.Data is ReportReadyModel { Sync: false } ready ? Worklog.Slices.Pages.ReportOut.Create(new ReportOutModel(ready, true)) : null,
+    };
+
+    static readonly string[] DowLabels = ["日", "月", "火", "水", "木", "金", "土"];
+}
+<div class="p-report">
+@if (Model.Data is ReportLockedModel locked)
+{
+	<!-- ========== プラン制限（ENFORCE_PLAN_LIMITS=true のときだけ） ========== -->
+	<div class="stack narrow">
+		<div>
+			<h1>@locked.Month は Pro の対象です</h1>
+			<p class="small muted">
+				Free で作れるのは <strong>@locked.FreeFloor 以降</strong>（今月と先月）です。
+				それより前の月にさかのぼるには、管理者に Pro を付けてもらってください。
+			</p>
+		</div>
+
+		<p class="small"><a href="/">先月の稼働表をつくる</a></p>
+	</div>
+}
+else if (Model.Data is ReportReadyModel d)
+{
+    // 掛け持ちの人が常駐先ごとに絞るための一覧。集計を待たずに出せるよう、接続一覧と指定から作る
+    var allConnections = d.Connections.All.SelectMany(p => p.Value.Select(c => (
+        c.Id,
+        Label: d.SourceLabels.GetValueOrDefault(p.Key) ?? p.Key,
+        c.Detail,
+        Used: d.Params.ConnectionIds is null || d.Params.ConnectionIds.Contains(c.Id)))).ToList();
+    var showOvertime = d.WorkRules.Enabled;
+    var next = $"/reports/{d.Month}";
+	<div class="stack">
+	@if (d.Sync)
+	{
+		@await RenderPartialAsync(Worklog.Slices.Pages.ReportOut.Create(new ReportOutModel(d, false)))
+	}
+	else
+	{
+		@*
+			集計は後から届く (末尾の template を app.js がここへ移す)。届くまでは表と同じ形のスケルトン。
+			aria-busy は付けない (Pico が回る印を足して nowrap にする)。読み上げには案内文を role="status" で渡す
+		*@
+		<div class="stack" data-slot>
+			<div class="head">
+				<div class="grow">
+					<h1>@d.Month の稼働表</h1>
+					<div class="skeleton" style="height:1rem;width:24rem;max-width:100%;margin-top:0.4rem"></div>
+				</div>
+				<a href="/" class="button ghost noprint">別の月</a>
+			</div>
+			<div class="note info" role="status">
+				<span class="spin unreduce-motion" aria-hidden="true"></span>
+				<span>各サービスの API から活動を集めています。活動の多い月は十数秒かかります。</span>
+			</div>
+			<div class="cluster">
+				<div class="skeleton" style="height:2.5rem;width:11rem"></div>
+				<div class="skeleton" style="height:2.5rem;width:9rem"></div>
+				<div class="skeleton" style="height:2.5rem;width:8rem"></div>
+				<div class="skeleton" style="height:2.5rem;width:8rem"></div>
+			</div>
+			<div class="panel body">
+		@for (var i = 0; i < 10; i++)
+		{
+				<div class="cluster">
+					<div class="skeleton" style="height:1rem;width:6rem"></div>
+					<div class="skeleton" style="height:1rem;width:3rem"></div>
+					<div class="skeleton" style="height:1rem;width:3rem"></div>
+					<div class="skeleton" style="height:1rem;width:3rem"></div>
+					<div class="skeleton grow" style="height:1rem"></div>
+				</div>
+		}
+			</div>
+		</div>
+	}
+
+		@* 労務条件の設定。契約によって所定労働時間も法定休日も違うので、本人に決めてもらう *@
+		<details class="fold noprint" open="@(d.RulesFlag is { Length: > 0 })">
+			<summary>
+				残業の内訳
+	@if (showOvertime)
+	{
+				<span class="tag info">表示中</span>
+	}
+			</summary>
+			<div class="inner">
+	@if (d.RulesFlag == "saved")
+	{
+				<div class="note ok"><span>労務条件を保存しました。</span></div>
+	}
+	else if (d.RulesFlag == "reset")
+	{
+				<div class="note info"><span>労務条件を既定に戻しました。</span></div>
+	}
+
+				<form method="POST" action="/settings/work-rules" class="stack tight">
+					<input type="hidden" name="next" value="@next" />
+
+					<label class="check">
+						<input type="checkbox" name="enabled" value="1" checked="@d.WorkRules.Enabled" />
+						残業の内訳を稼働表に出す
+					</label>
+
+					<div class="cluster end">
+						<label class="field">
+							<span class="lab">所定労働時間（分/日）</span>
+							<input type="number" name="scheduled" min="0" max="1440" value="@d.WorkRules.ScheduledDailyMinutes" class="w8" />
+						</label>
+						<label class="field">
+							<span class="lab">法定休日の曜日</span>
+							<select name="holidayDow">
+	@for (var dow = 0; dow < DowLabels.Length; dow++)
+	{
+								<option value="@dow" selected="@(d.WorkRules.LegalHolidayDow == dow)">@(DowLabels[dow])曜</option>
+	}
+							</select>
+						</label>
+						<label class="field">
+							<span class="lab">固定残業（分/月・0 なら無し）</span>
+							<input type="number" name="fixed" min="0" max="12000" value="@d.WorkRules.FixedOvertimeMinutes" class="w8" />
+						</label>
+						<button type="submit">保存</button>
+					</div>
+				</form>
+
+				<form method="POST" action="/settings/work-rules">
+					<input type="hidden" name="next" value="@next" />
+					<input type="hidden" name="reset" value="1" />
+					<button type="submit" class="ghost">既定に戻す</button>
+				</form>
+
+				<p class="tiny muted">
+					所定労働時間は契約上の1日の労働時間です（8時間とは限りません）。所定を超えても法定の
+					1日8時間・週40時間の範囲なら<strong>法内残業</strong>、それを超えると<strong>法定時間外</strong>になります。週は日曜起算で数えます。法定休日の労働は時間外とは別枠として扱い、週40時間の計算にも入れません。
+				</p>
+			</div>
+		</details>
+
+		@* 推定パラメータの調整。既定値の妥当性は本人しか判定できないので、必ず触れるようにしておく *@
+		<details class="fold noprint" open="@(d.DefaultsFlag is { Length: > 0 })">
+			<summary>
+				推定の調整
+	@if (d.Saved is not null)
+	{
+				<span class="tag info">既定を保存済み</span>
+	}
+			</summary>
+			<div class="inner">
+	@if (d.DefaultsFlag == "saved")
+	{
+				<div class="note ok">
+					<span>この設定を既定にしました。次回以降はこの値で生成します。</span>
+				</div>
+	}
+	else if (d.DefaultsFlag == "reset")
+	{
+				<div class="note info"><span>既定値を元に戻しました。</span></div>
+	}
+
+				<form method="GET" class="stack tight">
+					@* チェックを外した項目は送られてこないので「全部外した」と「指定なし」を区別する *@
+					<input type="hidden" name="connset" value="1" />
+
+	@if (allConnections.Count > 1)
+	{
+					<div class="cluster">
+						<span class="tiny muted">使う連携</span>
+		@foreach (var c in allConnections)
+		{
+						<label class="check">
+							<input type="checkbox" name="conn" value="@c.Id" checked="@c.Used" />
+							@c.Label<span class="tiny muted">@c.Detail</span>
+						</label>
+		}
+					</div>
+					<p class="tiny muted">
+						常駐先ごとにワークスペースが分かれている場合は、ここで絞ると常駐先ごとの稼働表になります。
+					</p>
+	}
+
+					<div class="cluster end">
+						<label class="field">
+							<span class="lab">休憩とみなす無活動（分）</span>
+							<input type="number" name="break" min="0" max="1440" value="@d.Params.BreakMinutes" class="w8" />
+						</label>
+						<label class="field">
+							<span class="lab">セッションごとの対応時間バッファ（分）</span>
+							<input type="number" name="perMsg" min="0" max="1440" value="@d.Params.PerMsgMinutes" class="w8" />
+						</label>
+						<label class="field">
+							<span class="lab">作業の材料</span>
+							<select name="notes">
+								<option value="project" selected="@(d.Params.NoteLevel != NoteLevel.Detail)">作業ごと</option>
+								<option value="detail" selected="@(d.Params.NoteLevel == NoteLevel.Detail)">1件ずつ</option>
+							</select>
+						</label>
+						<label class="field">
+							<span class="lab">稼働日の始まり</span>
+							<input type="time" name="dayStart" step="900" value="@d.DayStartTime" class="w8" />
+						</label>
+						<label class="field">
+							<span class="lab">タイムゾーン</span>
+							<input type="text" name="tz" value="@d.Params.Tz" class="w10" />
+						</label>
+						<button type="submit">再計算</button>
+					</div>
+				</form>
+
+				@* 保存は別フォーム。GET で書き込むとリロードやブックマークで再保存されてしまう *@
+				<div class="cluster">
+					<form method="POST" action="/settings/defaults">
+						<input type="hidden" name="next" value="@next" />
+						<input type="hidden" name="break" value="@d.Params.BreakMinutes" />
+						<input type="hidden" name="perMsg" value="@d.Params.PerMsgMinutes" />
+						<input type="hidden" name="tz" value="@d.Params.Tz" />
+						<input type="hidden" name="dayStart" value="@d.DayStartTime" />
+						<button type="submit" class="outline">この設定を既定にする</button>
+					</form>
+	@if (d.Saved is not null)
+	{
+					<form method="POST" action="/settings/defaults">
+						<input type="hidden" name="next" value="@next" />
+						<input type="hidden" name="reset" value="1" />
+						<button type="submit" class="ghost">既定を解除</button>
+					</form>
+	}
+				</div>
+
+				<p class="tiny muted">
+	@if (d.Saved is { } saved)
+	{
+					<text>あなたの既定は休憩 @(saved.BreakMinutes)分 / バッファ @(saved.PerMsgMinutes)分 / @saved.Tz（全体の既定は @(d.GlobalDefaults.BreakMinutes)分 / @(d.GlobalDefaults.PerMsgMinutes)分）。</text>
+	}
+	else
+	{
+					<text>既定は休憩 @(d.GlobalDefaults.BreakMinutes)分 / バッファ @(d.GlobalDefaults.PerMsgMinutes)分 / @d.GlobalDefaults.Tz。</text>
+	}
+					<strong>稼働日の始まり</strong>より前の活動は前日の稼働として扱います（既定 5:00）。
+					深夜まで働いた日が2日に割れるのを防ぐためで、24時を過ぎた時刻は 25:30 のように表示します。
+					連続した活動の塊を「セッション」とし、指定した時間以上空いたら休憩として区切ります。
+					各イベントには前後にバッファを足すので、活動が1件だけの日でも実働が0になりません。
+					<strong>バッファはソースごとに重みが違います。</strong>
+					コミットは作業の区切りに打つものなので手前を長く取り（既定の3倍・前寄り）、
+					チャットの投稿は作業の途中に出るので前後対称にしています。
+				</p>
+			</div>
+		</details>
+	</div>
+
+	@*
+		日報の下書き。稼働表の1行を日報の形に並べ直したもので、新しいデータは取らない。
+		行の「日報」ボタンで app.js が中身を入れて開く。背景を押しても閉じる (素の dialog は閉じない)
+	*@
+	<dialog data-nippou-dialog>
+		<article>
+			<h3><span data-nippou-date></span> の日報の下書き</h3>
+			<textarea rows="16" readonly data-nippou-text></textarea>
+			<p class="tiny muted">
+				「やったこと」は稼働表の作業の材料と同じです。コミットメッセージや課題の件名を1件ずつ入れたいときは、
+				設定の作業の材料を「1件ずつ」にしてから開いてください。「明日やること」「所感」は本人が書く欄です。
+			</p>
+			<div class="cluster right">
+				<button type="button" data-copy="nippou">コピー</button>
+				<form method="dialog"><button class="ghost">閉じる</button></form>
+			</div>
+		</article>
+	</dialog>
+}
+</div>

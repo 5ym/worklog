@@ -1,0 +1,327 @@
+@inherits RazorSlice<ReportOutModel>
+@using Worklog.Server.Pages
+@* 稼働表の集計の部分 (+page.svelte の {:then r})。集計を待ってから描く *@
+@functions {
+    static readonly string[] DowLabels = ["日", "月", "火", "水", "木", "金", "土"];
+
+    string Label(string kind) => Model.Data.SourceLabels.GetValueOrDefault(kind) ?? kind;
+
+    /// <summary>コミットだけで作った稼働表か。コミットは点なので実働が実際よりかなり短く出る</summary>
+    static bool IsCommitOnly(Report report)
+    {
+        var used = report.Sources.Where(s => s.Selected && s.Count > 0).ToList();
+        return used.Count > 0 && used.All(s => s.Kind is SourceKind.Github or SourceKind.Gitlab);
+    }
+
+    static string Hm(int min) => Dates.FmtHM(min);
+}
+@{
+    var r = await Model.Data.Result;
+    var month = Model.Data.Month;
+    var showOvertime = Model.Data.WorkRules.Enabled;
+}
+@if (r.Failed is not null || r.Report is null)
+{
+	<div class="head">
+		<h1 class="grow">@month の稼働表</h1>
+		<a href="/" class="button ghost noprint">別の月</a>
+	</div>
+	<div class="note err"><span>@r.Failed</span></div>
+}
+else
+{
+    var report = r.Report;
+    var overtime = report.Overtime;
+    var otByDate = overtime.Days.ToDictionary(d => d.Date);
+	<div class="head">
+		<div class="grow">
+			<h1>@report.Params.Month の稼働表</h1>
+			<p class="small muted nums">
+				稼働 @(report.Totals.Days)日 / 実働 @Hm(report.Totals.WorkMin) / 休憩 @Hm(report.Totals.BreakMin)（@(report.Totals.BreakCount)回） / 活動イベント @(report.EventCount)件
+			</p>
+		</div>
+		<a href="/" class="button ghost noprint">別の月</a>
+	</div>
+
+	@* ソースごとの取得結果。どのソースが効いているかは精度の判断に直結するので必ず出す *@
+	<div class="cluster noprint">
+@foreach (var s in report.Sources)
+{
+	@if (!s.Connected)
+	{
+		<span class="tag dim">@Label(s.Kind): 未接続</span>
+	}
+	else if (!s.Entitled)
+	{
+		<span class="tag pro">@Label(s.Kind): Pro</span>
+	}
+	else if (!s.Selected || s.UsedConnections == 0)
+	{
+		<span class="tag dim">@Label(s.Kind): 除外</span>
+	}
+	else
+	{
+		<span class="tag @(s.Error is not null ? "err" : "ok")">
+			@Label(s.Kind): @(s.Error is not null ? "取得失敗" : $"{s.Count}件")
+		@if (s.Pending is { } p)
+		{
+			<span class="muted">（取得中 @p.Done/@p.Total）</span>
+		}
+		@if (s.UsedConnections < s.ConnectionCount)
+		{
+			<span class="muted">（@s.UsedConnections/@s.ConnectionCount 連携）</span>
+		}
+		@* 待たされたときに原因を本人が見て分かるように。速いソースまで秒数を出すと読みにくい *@
+		@if (s.Ms >= 5000)
+		{
+			<span class="muted">@(Math.Round(s.Ms / 1000.0, MidpointRounding.AwayFromZero))秒</span>
+		}
+		</span>
+	}
+}
+		<a href="/connect" class="tiny">接続を追加</a>
+	</div>
+
+@foreach (var s in report.Sources.Where(s => s.Error is not null))
+{
+	<div class="note warn noprint">
+		<span><strong>@Label(s.Kind)</strong> の取得に失敗しました: @s.Error</span>
+	</div>
+}
+
+	@* 時間切れで途中までのソース。黙って少なく出すと「稼働が短い」の原因が分からない *@
+@foreach (var s in report.Sources.Where(s => s.Pending is not null && s.Error is null))
+{
+	<div class="note warn noprint">
+		<span>
+			<strong>@Label(s.Kind)</strong> は時間内に取り切れませんでした。
+		@if (s.Pending!.Total > 0)
+		{
+			<text>作業項目 @s.Pending.Total 件のうち @s.Pending.Done 件の分だけで作っています。</text>
+		}
+		else
+		{
+			<text>作業項目の一覧を読んでいる途中のため、この稼働表には入っていません。</text>
+		}
+			残りは裏で取り続けているので、少し（数分）待って開き直すと入ります。
+		</span>
+	</div>
+}
+
+@if (IsCommitOnly(report))
+{
+	<div class="note warn noprint">
+		<span>
+			<strong>コミットの記録だけで作っています。実働が実際よりかなり短く出ます。</strong>
+			コミットは作業の区切りに打つ点の記録なので、あいだの時間が休憩として抜けます。
+			チャットや課題管理を繋ぐと埋まります。
+			<a href="/connect">連携を追加する</a>
+		</span>
+	</div>
+}
+
+@if (report.Truncated)
+{
+	<div class="note warn noprint">
+		<span>
+			Slack の検索結果が上限に達したため、一部の投稿を取り込めていません。稼働表が実際より短く出ている可能性があります。
+		</span>
+	</div>
+}
+
+@if (report.Params.Sources.Count == 0 || report.Params.ConnectionIds?.Count == 0)
+{
+	@* 全部チェックを外した状態。「活動が無い」と誤解させないよう別の文言にする *@
+	<div class="note warn noprint">
+		<span>
+			使う連携が1つも選ばれていません。下の<strong>「推定の調整」</strong>で選んでください。
+		</span>
+	</div>
+}
+else if (report.Summaries.Count == 0)
+{
+	<div class="panel body">
+		<h2>この月の活動が見つかりませんでした</h2>
+		<ul class="small muted">
+			<li>対象の月が合っているか</li>
+			<li>Slack トークンに <code>search:read</code> スコープがあるか</li>
+			<li>その月に稼働していたワークスペースが接続されているか</li>
+		</ul>
+		<div><a href="/connect" class="button">接続を確認する</a></div>
+	</div>
+}
+else
+{
+	@* 出力の並び。この画面の目的はここなので表の上に置く。中身は JSON の文字列で持ち、app.js が写す・落とす *@
+	<div class="outs noprint" data-outs data-month="@report.Params.Month" data-tsv="@PageKit.Quote(r.Tsv)" data-notes="@PageKit.Quote(r.NotesTsv)" data-csv="@PageKit.Quote(r.Csv)" data-xlsx="@r.XlsxBase64">
+		<button type="button" data-copy="tsv">開始・終了・休憩をコピー</button>
+		<button type="button" data-copy="notes">業務内容をコピー</button>
+		<button type="button" class="outline" data-download="tsv">TSV をダウンロード</button>
+		<button type="button" class="outline" data-download="csv">CSV をダウンロード</button>
+		<button type="button" class="outline" data-download="xlsx">Excel をダウンロード</button>
+		<button type="button" class="outline" data-print>印刷 / PDF に保存</button>
+	</div>
+	<details class="fold noprint">
+		<summary>貼り方・Excel・材料の説明</summary>
+		<div class="inner">
+			<p class="tiny muted">
+				コピーはどちらも<strong>月の全日分が1行ずつ</strong>並ぶので、貼り先の1日目の行に貼れば日付が揃います（活動が無い日は空行）。
+				<strong>開始・終了・休憩</strong>は3列、<strong>業務内容</strong>は1列です。常駐先の稼働表は時刻の列と作業内容の列が離れていることが多いので、
+				<strong>別々に貼れるように分けています</strong>。業務内容は下の表の「作業の材料」から件数を除いて、<strong>1つのセルの中で箇条書き</strong>にしたものです。
+				指定のテンプレートが無い場合は、<strong>Excel</strong>（整形済み・そのまま提出できる形）か<strong>印刷 / PDF</strong> をどうぞ。
+			</p>
+			<p class="tiny muted">
+				<strong>作業の材料</strong>は既定で<strong>作業の単位ごと</strong>（チャンネル・リポジトリ・<strong>課題の件名</strong>・<strong>ファイル名</strong>）にまとめ、同じものは件数で束ねています。「1件ずつ」に切り替えると、コミットメッセージや課題番号つきの件名が1件ずつ出ます。
+				頭にソース名を付けているのは、<code>UZone</code> だけでは GitHub なのか Backlog なのか読めないためです。
+				どちらも稼働時間の計算には使っていません（メッセージの本文は取得していません）。CSV にも含まれます。
+			</p>
+		</div>
+	</details>
+
+	<div class="panel scroll-x">
+		<table class="zebra sheet">
+			<thead>
+				<tr>
+					<th>日付</th>
+					<th>開始</th>
+					<th>終了</th>
+					<th class="num">休憩</th>
+					<th class="num">実働</th>
+					<th class="num">件数</th>
+					<th>作業の材料</th>
+@if (showOvertime)
+{
+					<th class="num">所定内</th>
+					<th class="num">法内残業</th>
+					<th class="num">法定時間外</th>
+					<th class="num">深夜</th>
+					<th class="num">法定休日</th>
+}
+					<th>休憩時間帯</th>
+					<th class="noprint"></th>
+				</tr>
+			</thead>
+@if (!Model.Streamed)
+{
+			@:<tbody>
+}
+@foreach (var s in report.Summaries)
+{
+				<tr>
+					<td class="nowrap nums">@s.Date</td>
+					<td class="nums">@s.Start</td>
+					<td class="nums">@s.End</td>
+					<td class="num">@Hm(s.BreakMin)</td>
+					<td class="num work">@Hm(s.WorkMin)</td>
+					<td class="num">@s.Count</td>
+					@* nowrap にしない (課題の件名は長い)。リポジトリ名だけでは GitHub か Backlog か読めないのでソース名を付ける *@
+					<td class="notes tiny">
+	@foreach (var n in s.Notes)
+	{
+						<span class="bit"><span class="faint">@Label(n.Kind)</span> <span>@n.Name</span>@if (n.Count > 1) {<text> </text><span class="muted">@(n.Count)件</span>}</span>
+	}
+	@if (s.NotesOmitted > 0)
+	{
+						<span class="muted">ほか@(s.NotesOmitted)件</span>
+	}
+					</td>
+	@if (showOvertime)
+	{
+		var ot = otByDate.GetValueOrDefault(s.Date);
+					<td class="num">@Hm(ot?.ScheduledMin ?? 0)</td>
+					<td class="num">@Hm(ot?.WithinLegalMin ?? 0)</td>
+					<td class="num @(ot?.StatutoryMin > 0 ? "work" : "zero")">@Hm(ot?.StatutoryMin ?? 0)</td>
+					<td class="num @(ot?.NightMin > 0 ? "" : "zero")">@Hm(ot?.NightMin ?? 0)</td>
+					<td class="num @(ot?.HolidayMin > 0 ? "work" : "zero")">@Hm(ot?.HolidayMin ?? 0)</td>
+	}
+					<td class="tiny muted nums">@string.Join(" / ", s.Breaks.Select(b => $"{b.From}-{b.To}"))</td>
+					<td class="noprint"><button type="button" class="ghost mini" data-nippou="@Nippou.FormatNippou(s)" data-date="@s.Date">日報</button></td>
+				</tr>
+}
+@if (!Model.Streamed)
+{
+			@:</tbody>
+}
+			<tfoot>
+				<tr>
+					<th>合計</th>
+					<th></th>
+					<th></th>
+					<th class="num">@Hm(report.Totals.BreakMin)</th>
+					<th class="num">@Hm(report.Totals.WorkMin)</th>
+					<th class="num">@report.EventCount</th>
+					<th></th>
+@if (showOvertime)
+{
+					<th class="num">@Hm(overtime.Totals.ScheduledMin)</th>
+					<th class="num">@Hm(overtime.Totals.WithinLegalMin)</th>
+					<th class="num">@Hm(overtime.Totals.StatutoryMin)</th>
+					<th class="num">@Hm(overtime.Totals.NightMin)</th>
+					<th class="num">@Hm(overtime.Totals.HolidayMin)</th>
+}
+					<th></th>
+					<th class="noprint"></th>
+				</tr>
+			</tfoot>
+		</table>
+	</div>
+}
+
+@if (showOvertime && report.Summaries.Count > 0)
+{
+	@* 残業の内訳。時間だけを出し、割増率も金額も出さない (推定 × 1.25 = 請求額に見えてしまう) *@
+	<div class="panel body">
+		<div class="cluster">
+			<h2>@report.Params.Month の残業の内訳</h2>
+			<span class="tag">所定 @Hm(overtime.Rules.ScheduledDailyMinutes)/日・法定休日 @(DowLabels[overtime.Rules.LegalHolidayDow])曜</span>
+		</div>
+
+		<div class="cards">
+			<div class="card">
+				<div class="tiny muted">所定内</div>
+				<div class="big nums">@Hm(overtime.Totals.ScheduledMin)</div>
+			</div>
+			<div class="card">
+				<div class="tiny muted">法内残業（所定超・法定内）</div>
+				<div class="big nums">@Hm(overtime.Totals.WithinLegalMin)</div>
+			</div>
+			<div class="card">
+				<div class="tiny muted">法定時間外（1日8時間・週40時間超）</div>
+				<div class="big nums">@Hm(overtime.Totals.StatutoryMin)</div>
+			</div>
+			<div class="card">
+				<div class="tiny muted">深夜（22:00〜翌5:00）</div>
+				<div class="big nums">@Hm(overtime.Totals.NightMin)</div>
+				<div class="tiny faint">上の区分と重複します</div>
+			</div>
+			<div class="card">
+				<div class="tiny muted">法定休日労働</div>
+				<div class="big nums">@Hm(overtime.Totals.HolidayMin)</div>
+			</div>
+	@if (overtime.Rules.FixedOvertimeMinutes > 0)
+	{
+			<div class="card @(overtime.Totals.BeyondFixedMin > 0 ? "over" : "")">
+				<div class="tiny muted">固定残業 @Hm(overtime.Rules.FixedOvertimeMinutes) との差</div>
+		@if (overtime.Totals.BeyondFixedMin > 0)
+		{
+				<div class="big nums">+@Hm(overtime.Totals.BeyondFixedMin)</div>
+				<div class="tiny muted">超過分</div>
+		}
+		else
+		{
+				<div class="big nums">残り @Hm(overtime.Totals.FixedRemainingMin)</div>
+				<div class="tiny muted">固定残業の範囲内</div>
+		}
+			</div>
+	}
+		</div>
+
+		<p class="tiny muted">
+			<strong>時間の内訳だけを出しています。割増率や金額は計算しません。</strong>
+			元になる稼働時間が活動ログからの推定値なので、率を掛けた数字は請求根拠になりません。
+			提出前に実際の勤務と照らして時間を直してください。
+			変形労働時間制・フレックス・裁量労働には対応していません。
+		</p>
+	</div>
+}
+}

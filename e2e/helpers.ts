@@ -132,11 +132,15 @@ export async function startApp(extraEnv: Record<string, string>): Promise<App> {
 	// 「Found another Vite dev process ... at http://localhost:<port>」と言って終わる (vitejs/vite#23624)。
 	// ここではわざと何本も立てるので外す。外さないと、その文言の localhost:<port> を
 	// 下でポートとして読み、先に立てた別のアプリに繋いでしまう。
+	// WORKLOG_BIN を渡すと、vite の代わりにその実行ファイル (.NET 版を E2E 用に組んだもの) を立てる。
+	// 同じテストを両方に流して、振る舞いが同じことを確かめる (PORT=0 で空いているポートを使い、出力の行から読む)
+	const bin = process.env.WORKLOG_BIN;
 	const proc = Bun.spawn(
-		['bun', '--bun', 'node_modules/vite/bin/vite.js', 'dev', '--bypass-lock'],
+		bin ? [bin] : ['bun', '--bun', 'node_modules/vite/bin/vite.js', 'dev', '--bypass-lock'],
 		{
 			env: {
 				...process.env,
+				...(bin ? { PORT: '0', HOST: '127.0.0.1' } : {}),
 				DATABASE_PATH: dbPath,
 				GITHUB_CLIENT_ID: 'e2e-client-id',
 				GITHUB_CLIENT_SECRET: 'e2e-client-secret',

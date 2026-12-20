@@ -281,8 +281,8 @@ describe('Free ユーザーの一周', () => {
 		expect(text(res.html)).toContain(`${targetMonth} の稼働表`);
 		expect(text(res.html)).toContain('活動を集めています');
 		expect(tableRows(res.html)).toHaveLength(0);
-		// 集計は末尾の script（resolve）で届く。中身は同じ数字
-		expect(res.html).toMatch(/\.resolve\(\d+, /);
+		// 集計はスケルトンより後ろ (ストリームの末尾) で届く。中身は同じ数字
+		expect(res.html.indexOf('活動を集めています')).toBeLessThan(res.html.indexOf(EXPECTED.breakRange));
 		expect(res.html).toContain(EXPECTED.start);
 		expect(res.html).toContain(EXPECTED.breakRange);
 	}, 30_000);
