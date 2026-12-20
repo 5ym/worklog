@@ -140,7 +140,7 @@
 	</div>
 {:else}
 	<!-- 既定（1件ずつ）は URL に出さない。案件ごとにまとめているときだけ、日付を動かしても保つ -->
-	{@const keepNotes = data.noteLevel === 'project' ? 'project' : undefined}
+	{const keepNotes = $derived(data.noteLevel === 'project' ? 'project' : undefined)}
 	<!-- 幅も高さも絞らない。日報は読んで直すものなので、本文が全部見えている状態が既定 -->
 	<div class="stack">
 		<div class="head">

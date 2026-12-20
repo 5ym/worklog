@@ -149,10 +149,10 @@
 				</div>
 				<div class="note err"><span>{r.failed}</span></div>
 			{:else}
-				{@const report = r.report}
-				{@const overtime = report.overtime}
-				{@const otByDate = new Map(overtime.days.map((d) => [d.date, d] as const))}
-				{@const commitOnly = isCommitOnly(report)}
+				{const report = $derived(r.report)}
+				{const overtime = $derived(report.overtime)}
+				{const otByDate = $derived(new Map(overtime.days.map((d) => [d.date, d] as const)))}
+				{const commitOnly = $derived(isCommitOnly(report))}
 				<div class="head">
 					<div class="grow">
 						<h1>{report.params.month} の稼働表</h1>
@@ -365,7 +365,7 @@
 											{/if}
 										</td>
 										{#if showOvertime}
-											{@const ot = otByDate.get(s.date)}
+											{const ot = $derived(otByDate.get(s.date))}
 											<td class="num">{fmtHM(ot?.scheduledMin ?? 0)}</td>
 											<td class="num">{fmtHM(ot?.withinLegalMin ?? 0)}</td>
 											<td class="num {ot?.statutoryMin ? 'work' : 'zero'}">
