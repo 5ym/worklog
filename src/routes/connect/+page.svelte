@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import type { SourceKind } from '#lib/worklog/entitlement.js';
 	import { submitting } from '#lib/submitting.js';
+	import { fromAction } from 'svelte/attachments';
 
 	let { data, form }: PageProps = $props();
 
@@ -299,7 +300,7 @@
 					</li>
 				</ol>
 
-				<form method="POST" action="?/slack" class="stack tight" use:submitting>
+				<form method="POST" action="?/slack" class="stack tight" {@attach fromAction(submitting)}>
 					<label class="field">
 						<span class="lab">User OAuth Token</span>
 						<input
@@ -395,7 +396,7 @@
 							広く渡したくなければ <code>read_user</code> のままで構いません（時間の集計は変わりません）。
 						</p>
 					</div>
-					<form method="POST" action="?/gitlab" class="stack tight" use:submitting>
+					<form method="POST" action="?/gitlab" class="stack tight" {@attach fromAction(submitting)}>
 						<label class="field">
 							<span class="lab">インスタンス URL</span>
 							<input type="text" name="url" value="https://gitlab.com" placeholder="https://gitlab.com" />
@@ -436,7 +437,7 @@
 					<p class="small muted">
 						Backlog の「個人設定 → API」で発行した API キーを使います。個人に紐づくキーなので管理者の承認は不要です。
 					</p>
-					<form method="POST" action="?/backlog" class="stack tight" use:submitting>
+					<form method="POST" action="?/backlog" class="stack tight" {@attach fromAction(submitting)}>
 						<label class="field">
 							<span class="lab">スペース</span>
 							<input
@@ -518,7 +519,7 @@
 							>コメントの本文は取得しません</strong
 						>。
 					</p>
-					<form method="POST" action="?/jira" class="stack tight" use:submitting>
+					<form method="POST" action="?/jira" class="stack tight" {@attach fromAction(submitting)}>
 						<label class="field">
 							<span class="lab">サイトの URL</span>
 							<input type="text" name="url" required placeholder="https://example.atlassian.net" />
@@ -561,7 +562,7 @@
 						アカウントページで発行した API キーを使います。取得できるのは自分が author / assignee の
 						work package への活動だけです（他人の work package へのコメントは対象外）。
 					</p>
-					<form method="POST" action="?/openproject" class="stack tight" use:submitting>
+					<form method="POST" action="?/openproject" class="stack tight" {@attach fromAction(submitting)}>
 						<label class="field">
 							<span class="lab">インスタンス URL</span>
 							<input
@@ -605,7 +606,7 @@
 					<p class="small muted">
 						個人設定ページの右側に表示される API アクセスキーを使います。個人に紐づくので管理者の承認は不要です。取得できるのは自分が作成者または担当者のチケットへの操作だけです。
 					</p>
-					<form method="POST" action="?/redmine" class="stack tight" use:submitting>
+					<form method="POST" action="?/redmine" class="stack tight" {@attach fromAction(submitting)}>
 						<label class="field">
 							<span class="lab">インスタンス URL</span>
 							<input
@@ -649,7 +650,7 @@
 					<p class="small muted">
 						プロフィール設定の「Personal Access Tokens」で発行したキーを使います。個人に紐づくので管理者の承認は不要です。取得できるのは自分が作成者または担当者の作業項目への操作だけです。
 					</p>
-					<form method="POST" action="?/plane" class="stack tight" use:submitting>
+					<form method="POST" action="?/plane" class="stack tight" {@attach fromAction(submitting)}>
 						<label class="field">
 							<span class="lab">インスタンス URL（Plane Cloud なら https://app.plane.so）</span>
 							<input
