@@ -2,8 +2,8 @@
 # サーバは .NET (Native AOT、dotnet/)。画面の TS と CSS は Bun で検査・圧縮してから埋め込む (Bun は組む段だけ)。
 #
 #   docker build -t worklog .
-#   docker build --target test .                  # .NET の単体テストだけ
-#   docker build --build-arg E2E=true --target e2e-bin -o .e2e-bin .   # E2E 用の実行ファイル (テストのログインの道が開く。配らない)
+#   docker build --target test .                  # C# の整形の確かめと単体テスト
+#   docker build --build-arg E2E=true --target e2e .   # E2E (テストのログインの道が開く実行ファイルで回す。配らない)
 
 ARG SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:11.0.101-resolute-aot
 
@@ -17,7 +17,7 @@ FROM ${SDK_IMAGE} AS test
 WORKDIR /src
 COPY dotnet/ ./
 COPY --from=client /src/wwwroot/ src/Worklog/wwwroot/
-RUN dotnet run --project tests/Worklog.Tests
+RUN dotnet format Worklog.slnx --verify-no-changes && dotnet run --project tests/Worklog.Tests
 
 # AOT は動かす CPU と同じ CPU で組む (arm64 はエミュレーションで組むので遅い)
 FROM ${SDK_IMAGE} AS build
@@ -51,9 +51,17 @@ ADD --chmod=644 --checksum=sha256:df1ead8112405db9f2abd4714c3cb90e4615246da5bb34
 ADD --chmod=644 --checksum=sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30 https://raw.githubusercontent.com/ericsink/SQLitePCL.raw/v3.0.5/LICENSE.TXT /out/licenses/dotnet/sqlitepclraw/
 ADD --chmod=644 --checksum=sha256:5a1ab2f670f86dd2f8d42e40a8459cc278ca6d5225a7e2a5fa3ea0184396a6d9 https://raw.githubusercontent.com/ericsink/SQLitePCL.raw/v3.0.5/NOTICE.TXT /out/licenses/dotnet/sqlitepclraw/
 
-# E2E 用の実行ファイルだけを取り出す (`docker build --build-arg E2E=true --target e2e-bin -o .e2e-bin .`)
-FROM scratch AS e2e-bin
-COPY --from=build /out/app/ /
+# E2E: 今の TS の試験 (e2e/) を、E2E 用に組んだ AOT の実行ファイルに流す (スタブのサーバ越し。外へは出ない)。
+# 版を Dockerfile にだけ書くため、CI も s.sh もこの段を組む (`docker build --build-arg E2E=true --target e2e .`)
+FROM oven/bun:1.5.0-slim AS e2e
+WORKDIR /usr/src/app
+COPY package.json bun.lock ./
+RUN bun i --frozen-lockfile
+COPY tsconfig.json ./
+COPY src/lib/ src/lib/
+COPY e2e/ e2e/
+COPY --from=build /out/app/ .e2e-bin/
+RUN WORKLOG_BIN=/usr/src/app/.e2e-bin/Worklog bun test e2e
 
 # シェルもパッケージマネージャも無い chiseled (glibc・OpenSSL・CA 証明書だけ)。
 # AOT の実行ファイルは .NET の実行環境が要らないので runtime-deps。OpenSSL が無い土台 (distroless の base-nossl) では

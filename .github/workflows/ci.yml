@@ -63,13 +63,9 @@ jobs:
       - run: dotnet run --project dotnet/tests/Worklog.Tests --no-build
       - run: dotnet publish dotnet/src/Worklog/Worklog.csproj -c Release -r linux-x64 -o /tmp/worklog
 
-  # E2E は今の TS の試験 (e2e/) を、Dockerfile で組んだ E2E 用の AOT の実行ファイルに流す (スタブのサーバ越し。外へは出ない)
+  # E2E は Dockerfile の e2e の段で回す (今の TS の試験を E2E 用の AOT の実行ファイルに流す。版は Dockerfile にだけ書く)
   e2e:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
-      - run: docker build --build-arg E2E=true --target e2e-bin -o .e2e-bin .
-      - name: E2E tests
-        run: >-
-          docker run --rm -v "$PWD:/usr/src/app" -w /usr/src/app -e WORKLOG_BIN=/usr/src/app/.e2e-bin/Worklog
-          oven/bun:1.5.0-slim sh -c 'bun i --frozen-lockfile && bun test e2e'
+      - run: docker build --build-arg E2E=true --target e2e .

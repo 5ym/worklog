@@ -81,9 +81,8 @@ Backlog・Redmine・OpenProject・Plane・GitLab は、利用者が画面で API
 
 ```sh
 ./s.sh u     # 起動 (初回は compose.override.yml を作るので、値を埋めてからもう一度)
-./s.sh t     # ユニットテスト (MSTest)
+./s.sh t     # 検査 (画面の TS・CSS の bun lint / fmt / check、C# の dotnet format) とユニットテスト (MSTest)
 ./s.sh e     # E2E テスト
-./s.sh c     # 検査 (画面の TS・CSS の bun lint / fmt / check と、C# の dotnet format)
 ./s.sh p     # プランの確認・変更
 ```
 

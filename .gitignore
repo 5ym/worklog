@@ -40,5 +40,3 @@ obj/
 /dotnet/src/Worklog/wwwroot/app.css
 /dotnet/src/Worklog/wwwroot/pico.css
 
-# E2E 用の実行ファイル (./s.sh e・CI が Dockerfile の e2e-bin から取り出す)
-/.e2e-bin/

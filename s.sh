@@ -1,8 +1,5 @@
 #!/bin/sh
-# 開発はすべてコンテナ内で行う。手元に .NET も Bun も入れない。
-
-bun_image=oven/bun:1.5.0-slim
-sdk_image=mcr.microsoft.com/dotnet/sdk:11.0.101-resolute-aot
+# 開発はすべてコンテナ内で行う。手元に .NET も Bun も入れない。版は Dockerfile にだけ書く。
 
 case "$1" in
   "u")
@@ -10,17 +7,11 @@ case "$1" in
     docker compose up --build
     ;;
   "t")
+    # 画面の TS と CSS の lint・整形・型、C# の整形、ユニットテスト
     docker build --target test .
     ;;
   "e")
-    docker build --build-arg E2E=true --target e2e-bin -o .e2e-bin . \
-      && docker run --rm -v "$PWD:/usr/src/app" -w /usr/src/app -e WORKLOG_BIN=/usr/src/app/.e2e-bin/Worklog \
-        $bun_image sh -c 'bun i --frozen-lockfile && bun test e2e'
-    ;;
-  "c")
-    # 画面の TS と CSS の lint・整形・型と、C# の整形
-    docker build --target client . \
-      && docker run --rm -v "$PWD/dotnet:/w" -w /w $sdk_image dotnet format Worklog.slnx --verify-no-changes
+    docker build --build-arg E2E=true --target e2e .
     ;;
   "p")
     # プランの確認・変更: ./s.sh p            一覧
@@ -30,9 +21,8 @@ case "$1" in
     ;;
   *)
     echo "u  起動 (初回は compose.override.yml を作る)"
-    echo "t  ユニットテスト"
+    echo "t  検査とユニットテスト (TS・CSS・C#)"
     echo "e  E2E テスト"
-    echo "c  検査 (TS・CSS・C# の整形)"
     echo "p  プランの確認・変更 (p / p <email> pro|free)"
     ;;
 esac
