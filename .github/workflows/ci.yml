@@ -13,7 +13,7 @@ jobs:
   build:
     runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: docker build --pull .
 
   # サーバ (.NET): Dockerfile の test の段 (画面の TS と CSS の検査・C# の整形・MSTest)。
@@ -21,12 +21,12 @@ jobs:
   dotnet:
     runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: docker build --target test .
 
   # E2E は Dockerfile の e2e の段で回す (TS の試験を E2E 用の AOT の実行ファイルに流す。版は Dockerfile にだけ書く)
   e2e:
     runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: docker build --build-arg E2E=true --target e2e .
