@@ -92,13 +92,12 @@ public sealed class Admin(Db db, Settings settings)
     public FunnelSnapshot Funnel()
     {
         using var c = db.Open();
-        long Count(string sql) => c.ExecuteScalar<long>(sql);
         return new(
-            Count("SELECT COUNT(*) AS n FROM users"),
-            Count("SELECT COUNT(DISTINCT user_id) AS n FROM source_credentials"),
-            Count("SELECT COUNT(DISTINCT user_id) AS n FROM report_runs"),
-            Count("SELECT COUNT(DISTINCT user_id) AS n FROM report_runs WHERE event_count > 0"),
-            Count("SELECT COUNT(*) AS n FROM report_runs"));
+            c.ExecuteScalar<long>("SELECT COUNT(*) AS n FROM users"),
+            c.ExecuteScalar<long>("SELECT COUNT(DISTINCT user_id) AS n FROM source_credentials"),
+            c.ExecuteScalar<long>("SELECT COUNT(DISTINCT user_id) AS n FROM report_runs"),
+            c.ExecuteScalar<long>("SELECT COUNT(DISTINCT user_id) AS n FROM report_runs WHERE event_count > 0"),
+            c.ExecuteScalar<long>("SELECT COUNT(*) AS n FROM report_runs"));
     }
 
     /// <summary>要望。JOIN しない (1 人が複数のログイン手段を持つと 2 行に増える)</summary>
