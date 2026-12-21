@@ -104,12 +104,16 @@ public sealed class Hooks(Auth auth, Account account, DigestSender digest, Notif
         catch (Exception e) when (!http.Response.HasStarted && e is not OperationCanceledException)
         {
             // 画面に返すのは定型文だけ (トークンなどが混ざりうる)。中身はログと通知へ
-            log.LogError(e, "[error] {Method} {Path}", http.Request.Method, http.Request.Path);
+            // パスは %0A などで改行を含みうる。ログの行を偽らせないよう改行を消す
+            log.LogError(e, "[error] {Method} {Path}", OneLine(http.Request.Method), OneLine(http.Request.Path.ToString()));
             notify.Error("サーバーエラー", e, $"{http.Request.Method} {http.Request.Path}");
             ResetResponse(http);
             await Kit.WriteError(http, 500, "処理中にエラーが発生しました。");
         }
     }
+
+    /// <summary>ログに入れる要求の値から改行を消す (1 件が 1 行のまま)</summary>
+    static string OneLine(string s) => s.Replace("\r", "").Replace("\n", "");
 
     /// <summary>投げる前に積んだヘッダを捨てる。Set-Cookie は SvelteKit と同じく残す</summary>
     static void ResetResponse(HttpContext http)

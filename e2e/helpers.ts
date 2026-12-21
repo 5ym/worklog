@@ -313,18 +313,23 @@ export function tableRows(html: string): string[][] {
 		.split('<tr')
 		.slice(1)
 		.map((row) =>
-			[...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((m) =>
-				m[1].replace(/<[^>]+>/g, '').trim()
-			)
+			[...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((m) => stripTags(m[1], '').trim())
 		);
 }
 
 /** タグを落とした本文。文言の確認に使う。 */
 export function text(html: string): string {
-	return html
-		.replace(/<script[\s\S]*?<\/script>/g, ' ')
-		.replace(/<[^>]+>/g, ' ')
-		.replace(/\s+/g, ' ');
+	return stripTags(html.replace(/<script\b[\s\S]*?<\/script\s*>/gi, ' '), ' ').replace(/\s+/g, ' ');
+}
+
+/** タグを消す。消した跡でタグができる (<<a>b>) こともあるので、変わらなくなるまで繰り返す。 */
+function stripTags(html: string, by: string): string {
+	let out = html;
+	for (let prev = ''; prev !== out; ) {
+		prev = out;
+		out = out.replace(/<[^>]*>/g, by);
+	}
+	return out;
 }
 
 
