@@ -319,7 +319,7 @@ export function tableRows(html: string): string[][] {
 
 /** タグを落とした本文。文言の確認に使う。 */
 export function text(html: string): string {
-	return stripTags(html.replace(/<script\b[\s\S]*?<\/script\s*>/gi, ' '), ' ').replace(/\s+/g, ' ');
+	return stripTags(html.replace(/<script\b[\s\S]*?<\/script\b[^>]*>/gi, ' '), ' ').replace(/\s+/g, ' ');
 }
 
 /** タグを消す。消した跡でタグができる (<<a>b>) こともあるので、変わらなくなるまで繰り返す。 */
