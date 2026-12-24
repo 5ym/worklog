@@ -1,0 +1,14 @@
+{
+  "lockfileVersion": 2,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "dependencies": {
+        "@sveti/blades": "^3.1.6",
+      },
+    },
+  },
+  "packages": {
+    "@sveti/blades": ["@sveti/blades@3.1.6", "", {}, "sha512-o3Wo1NmobV+nb5Civ26ciMt9I/o+XJReduV6puWznaHtVSB3BQQSSpo96zdYSxAPChDwZPvY6TZ7hmYuoS8pxg=="],
+  }
+}

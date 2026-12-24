@@ -10,6 +10,8 @@ ARG SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:11.0.101-resolute-aot
 # 画面の TS と CSS: lint・整形・型の検査をしてから wwwroot へ圧縮・バンドルする。どの CPU 向けでも同じものなので組むマシンで動かす
 FROM --platform=$BUILDPLATFORM oven/bun:1.5.0-slim AS client
 WORKDIR /src/client
+COPY src/Worklog/client/package.json src/Worklog/client/bun.lock ./
+RUN bun install --frozen-lockfile
 COPY src/Worklog/client/ ./
 RUN bun lint && bun fmt --check && bun check && bun run bundle
 
@@ -77,7 +79,7 @@ COPY --from=build /out/app/Worklog /usr/local/bin/worklog
 COPY --from=build /out/app/libe_sqlite3.so /usr/local/bin/
 COPY --from=build /out/licenses ./licenses
 COPY LICENSE ./licenses/worklog/
-COPY licenses/ ./licenses/
+COPY --from=client /src/client/node_modules/@sveti/blades/LICENSE.md ./licenses/blades/
 USER 1000:1000
 # 運用コマンドは実行ファイルの引数で動かす (`docker exec worklog worklog set-plan`)。死活は /healthz
 ENTRYPOINT ["/usr/local/bin/worklog"]

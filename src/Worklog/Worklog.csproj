@@ -32,9 +32,9 @@
     <Content Remove="client/**" />
     <None Remove="client/**" />
   </ItemGroup>
-  <!-- wwwroot の app.js・app.css・pico.css は client/ から bun で作る (Bun は組むときだけ)。無いまま組むと画面が壊れるので止める -->
-  <Target Name="RequireClientBundle" BeforeTargets="BeforeBuild" Condition="!Exists('wwwroot/app.js') Or !Exists('wwwroot/app.css') Or !Exists('wwwroot/pico.css')">
-    <Error Text="wwwroot の app.js・app.css・pico.css がありません。src/Worklog/client で bun run bundle を実行してください" />
+  <!-- wwwroot の app.js・app.css は client/ から bun で作る (Bun は組むときだけ)。無いまま組むと画面が壊れるので止める -->
+  <Target Name="RequireClientBundle" BeforeTargets="BeforeBuild" Condition="!Exists('wwwroot/app.js') Or !Exists('wwwroot/app.css')">
+    <Error Text="wwwroot の app.js・app.css がありません。src/Worklog/client で bun install と bun run bundle を実行してください" />
   </Target>
   <ItemGroup>
     <InternalsVisibleTo Include="Worklog.Tests" />

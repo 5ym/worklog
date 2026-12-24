@@ -1,6 +1,9 @@
 {
   "private": true,
   "scripts": {
-    "bundle": "bun build app.ts app.css pico.css --minify --outdir ../wwwroot"
+    "bundle": "bun build app.ts app.css --minify --outdir ../wwwroot"
+  },
+  "dependencies": {
+    "@sveti/blades": "^3.1.6"
   }
 }

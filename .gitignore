@@ -23,4 +23,3 @@ obj/
 # 画面の JS と CSS は src/Worklog/client から bun build で作る
 /src/Worklog/wwwroot/app.js
 /src/Worklog/wwwroot/app.css
-/src/Worklog/wwwroot/pico.css
