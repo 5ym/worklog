@@ -1,9 +1,27 @@
 /*
- * 見た目は Blades の Pico (pico.css、@layer blades に入っている)。ここは層の外なので、詳細度に関係なく必ず Pico に勝つ。
+ * 見た目は Blades の Pico (下の @import。使う部品だけ。@layer blades に入っている)。ここは層の外なので、詳細度に関係なく必ず Pico に勝つ。
  * (!important だけは逆で、層の中の Pico のほうが勝つ。下の .spin)
  * 前半は全画面の共通の規則 (旧 app.css)。後半は枠 (旧 +layout.svelte) と、画面ごとの規則 (旧 .svelte の <style>)。
  * 画面ごとの規則はその画面の一番外の要素のクラス (.p-<画面>) の中に入れ子で書き、他の画面に漏らさない (旧 scoped style の代わり)。
  */
+@import "@sveti/blades/variables";
+@import "@sveti/blades/layout/document";
+@import "@sveti/blades/layout/section";
+@import "@sveti/blades/content/typography";
+@import "@sveti/blades/content/link";
+@import "@sveti/blades/content/button";
+@import "@sveti/blades/content/table";
+@import "@sveti/blades/content/embedded-content";
+@import "@sveti/blades/content/figure";
+@import "@sveti/blades/content/code";
+@import "@sveti/blades/content/misc";
+@import "@sveti/blades/forms/basics";
+@import "@sveti/blades/forms/checkbox-radio-switch";
+@import "@sveti/blades/forms/input-datetime";
+@import "@sveti/blades/components/loading";
+@import "@sveti/blades/components/modal";
+@import "@sveti/blades/utilities";
+
 /*
  * フォントは Web フォントを載せず、各プラットフォームに元からあるものを使う。
  * この画面は数字の表が主役で、書体を完全一致させて得られるものが小さい一方、
